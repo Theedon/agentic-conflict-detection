@@ -1,0 +1,132 @@
+{
+  "embedding_model": "sentence-transformers/all-mpnet-base-v2",
+  "embedding_revision": "e8c3b32edf5434bc2275fc9bab85f82640a19130",
+  "negatives_per_conflict": 3,
+  "near_duplicate_threshold": 0.95,
+  "splits": {
+    "test": [
+      {
+        "doc": "P2",
+        "conflicts": 13,
+        "hard_negatives": 39,
+        "skipped_near_duplicates": [
+          [
+            "P2-45",
+            "P2-65"
+          ]
+        ],
+        "skipped_composite_third_pairs": [
+          [
+            "P2-40",
+            "P2-41"
+          ]
+        ],
+        "lowest_negative_similarity": 0.6929
+      },
+      {
+        "doc": "P6",
+        "conflicts": 15,
+        "hard_negatives": 45,
+        "skipped_near_duplicates": [
+          [
+            "P6-13",
+            "P6-93"
+          ]
+        ],
+        "skipped_composite_third_pairs": [
+          [
+            "P6-75",
+            "P6-76"
+          ]
+        ],
+        "lowest_negative_similarity": 0.772
+      },
+      {
+        "doc": "P10",
+        "conflicts": 13,
+        "hard_negatives": 39,
+        "skipped_near_duplicates": [
+          [
+            "P10-44",
+            "P10-45"
+          ],
+          [
+            "P10-25",
+            "P10-67"
+          ],
+          [
+            "P10-40",
+            "P10-42"
+          ],
+          [
+            "P10-37",
+            "P10-38"
+          ],
+          [
+            "P10-43",
+            "P10-65"
+          ],
+          [
+            "P10-22",
+            "P10-23"
+          ]
+        ],
+        "skipped_composite_third_pairs": [
+          [
+            "P10-53",
+            "P10-54"
+          ]
+        ],
+        "lowest_negative_similarity": 0.7831
+      },
+      {
+        "doc": "Broker",
+        "conflicts": 13,
+        "hard_negatives": 39,
+        "skipped_near_duplicates": [],
+        "skipped_composite_third_pairs": [
+          [
+            "Broker-2",
+            "Broker-3"
+          ]
+        ],
+        "lowest_negative_similarity": 0.5751
+      },
+      {
+        "doc": "ETCS",
+        "conflicts": 23,
+        "hard_negatives": 69,
+        "skipped_near_duplicates": [
+          [
+            "ETCS-3",
+            "ETCS-12"
+          ],
+          [
+            "ETCS-31",
+            "ETCS-46"
+          ]
+        ],
+        "skipped_composite_third_pairs": [],
+        "lowest_negative_similarity": 0.6701
+      },
+      {
+        "doc": "Library",
+        "conflicts": 20,
+        "hard_negatives": 60,
+        "skipped_near_duplicates": [],
+        "skipped_composite_third_pairs": [],
+        "lowest_negative_similarity": 0.6615
+      }
+    ],
+    "dev": [
+      {
+        "doc": "Coffee",
+        "conflicts": 26,
+        "hard_negatives": 78,
+        "skipped_near_duplicates": [],
+        "skipped_composite_third_pairs": [],
+        "lowest_negative_similarity": 0.4342
+      }
+    ]
+  }
+}
