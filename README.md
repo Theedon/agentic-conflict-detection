@@ -12,7 +12,7 @@ An external baseline (Wang et al., PLOS ONE 2026) judges the same pairs.
 
 ## Status
 
-Scaffolded. Done so far: the dataset loader (`conflict_detection.data`) with tests.
+Done so far: the dataset loader, the evaluation pair set and the context retriever, with tests.
 
 ## Setup
 
@@ -23,16 +23,36 @@ uv sync
 uv run pytest
 ```
 
+## Evaluation pair set
+
+Every configuration and the baseline are scored on the same fixed pairs, in `data/pairs/`:
+
+- `pairs_test.jsonl`: 97 conflicts and 291 hard negatives from the six test documents.
+- `pairs_dev.jsonl`: 26 conflicts and 78 hard negatives from Coffee Machine.
+
+Each line is one pair: `doc`, `id_1`, `id_2`, `text_1`, `text_2`, `gold` (the answer key's label, `Conflict` or `No conflict`), `conflict_type` (the dataset's detailed label, where it has one), `kind` (`conflict` or `hard_negative`) and `similarity` (cosine similarity of the two requirements' embeddings).
+
+A document contributes all its conflicts plus three hard negatives per conflict: its most similar non-conflicting pairs. Near-duplicate pairs (character overlap ≥ 0.95) are skipped, as is the unlabelled third pair of each composite group, which can reasonably be read as a conflict when the third requirement is taken into account. `build_report.json` lists every skipped pair. The files were built once with `uv run python scripts/build_pairs.py` and are not rebuilt.
+
+## Context retriever
+
+`conflict_detection.retrieval.retrieve(query, document, k=5, exclude_ids=())` returns the `k` requirements of `document` most similar to `query`, as `(id, text, score)`. The query can be any text, and the document can be a modified copy (for example, with a bridge requirement deleted). Embeddings come from `sentence-transformers/all-mpnet-base-v2`, pinned to one revision and run on the CPU, and are cached per document.
+
 ## Layout
 
 ```
 data/raw/fazelnia2024nli/   the dataset as released (see data/raw/fazelnia2024nli/ATTRIBUTION.md)
 src/conflict_detection/
-  data.py                   loads and cleans the dataset (done)
+  data.py                   loads and cleans the dataset
+  embeddings.py             the pinned sentence-embedding model
+  pairs.py                  builds the evaluation pair set
+  retrieval.py              the context retriever
+data/pairs/                 the frozen evaluation pair set
+scripts/build_pairs.py      builds data/pairs/ (run once)
 tests/
 ```
 
-Planned modules (added as they are built): evaluation pair set, context retriever, LLM client with on-disk cache, prompts, configurations A/B/C, deletion tests, metrics and McNemar tests, Wang baseline.
+Planned modules (added as they are built): LLM client with on-disk cache, prompts, configurations A/B/C, deletion tests, metrics and McNemar tests, Wang baseline.
 
 ## Reproducibility rules
 
