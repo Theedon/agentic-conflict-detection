@@ -1,5 +1,7 @@
 """The loader must reproduce the counts reported in the proposal; every later number depends on it."""
 
+import re
+
 import pytest
 
 from conflict_detection.data import DEV_DOCUMENT, TEST_DOCUMENTS, load
@@ -56,3 +58,10 @@ def test_composite_conflicts_form_four_triples(ds):
         by_doc.setdefault(c.doc, set()).update(c.pair)
     assert sorted(by_doc) == ["Broker", "P10", "P2", "P6"]
     assert all(len(members) == 3 for members in by_doc.values())
+
+
+def test_excel_escapes_are_decoded(ds):
+    # P6 and P10 store "product's" as "product_x0092_s"; the loader must give back the apostrophe.
+    texts = [r.text for d in ds.documents.values() for r in d.requirements]
+    assert not any(re.search(r"_x[0-9A-Fa-f]{4}_|[\u0080-\u009f]", t) for t in texts)
+    assert any(t.startswith("The product’s Look and Feel") for t in texts)

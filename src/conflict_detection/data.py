@@ -5,6 +5,9 @@ knows about them. Everything downstream works with `Requirement`, `Document` and
 
 Cleaning rules (each one is a quirk of the released data):
 - Whitespace is collapsed, since the sheets contain double spaces and stray line breaks.
+- Excel character escapes (`_xHHHH_`) are decoded, and the C1 control characters they produce are
+  read as Windows-1252: P6 and P10 store the apostrophe in "product's" as `_x0092_` (U+0092), the
+  Windows-1252 right single quotation mark read under the wrong encoding.
 - Duplicate requirement texts within a document are kept once (the first occurrence).
 - Conflicts are unordered pairs; repeated rows count once.
 - A conflict row whose two texts are identical is dropped (one exists in ETCS).
@@ -66,8 +69,21 @@ class Dataset:
         return [c for c in self.conflicts if c.doc == doc]
 
 
+_EXCEL_ESCAPE = re.compile(r"_x([0-9A-Fa-f]{4})_")
+_C1_CONTROLS = re.compile("[\u0080-\u009f]")
+
+
+def _cp1252(match: re.Match[str]) -> str:
+    try:
+        return bytes([ord(match.group())]).decode("cp1252")
+    except UnicodeDecodeError:  # five C1 bytes are unassigned in Windows-1252
+        return ""
+
+
 def _norm(text: object) -> str:
-    return re.sub(r"\s+", " ", str(text)).strip()
+    text = _EXCEL_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), str(text))
+    text = _C1_CONTROLS.sub(_cp1252, text)
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def _rows(wb: openpyxl.Workbook, sheet: str) -> list[tuple]:
