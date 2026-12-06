@@ -1,0 +1,4 @@
+Requirement {id_1}: {text_1}
+Requirement {id_2}: {text_2}
+
+Do these two requirements conflict?

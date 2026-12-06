@@ -1,0 +1,7 @@
+Requirement {id_1}: {text_1}
+Requirement {id_2}: {text_2}
+
+Other requirements from the same document. They may or may not bear on the pair:
+{context}
+
+Do the two requirements in the pair conflict? Use the other requirements only if they bear on the pair.
