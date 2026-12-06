@@ -1,7 +1,8 @@
+The pair to judge:
 Requirement {id_1}: {text_1}
 Requirement {id_2}: {text_2}
 
-Other requirements from the same document. They may or may not bear on the pair:
+Context: other requirements from the same document. They are not part of the pair and may or may not bear on it:
 {context}
 
-Do the two requirements in the pair conflict? Use the other requirements only if they bear on the pair.
+Do the two requirements in the pair conflict? Use the context only if it bears on the pair.
