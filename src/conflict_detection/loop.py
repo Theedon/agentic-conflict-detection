@@ -21,6 +21,7 @@ The rules the loop must follow:
 
 from __future__ import annotations
 
+from conflict_detection import agent
 from conflict_detection.data import Document
 from conflict_detection.llm import Client
 from conflict_detection.pairs import Pair
@@ -29,6 +30,80 @@ from conflict_detection.retrieval import Retriever
 MAX_SEND_BACKS = 2
 
 
-def run_c(pair: Pair, document: Document, client: Client, retriever: Retriever, tag: str = "") -> dict:
+def run_c(
+    pair: Pair, document: Document, client: Client, retriever: Retriever, tag: str = ""
+) -> dict:
     """Judge one pair with the analyzer–verifier loop and return its run record."""
-    raise NotImplementedError("the loop's decision logic goes here")
+
+    state = agent.start(pair, document, retriever, tag)
+
+    previous, review = None, None
+
+    while True:
+        analyzer_reply = agent.ask_analyzer(
+            state,
+            client,
+            previous=previous,
+            review=review,
+        )
+
+        if analyzer_reply.query:
+            agent.retrieve_more(
+                state,
+                retriever,
+                query=analyzer_reply.query,
+                route=(
+                    agent.ROUTE_AFTER_SEND_BACK
+                    if state.round > 0
+                    else agent.ROUTE_ANALYZER
+                ),
+            )
+
+            analyzer_reply = agent.ask_analyzer(
+                state, client, allow_retrieve=False, previous=previous, review=review
+            )
+
+        if analyzer_reply.failure:
+            return agent.record(
+                state,
+                final=None,
+                outcome="failure",
+                failure=analyzer_reply.failure,
+            )
+
+        verifier_reply = agent.ask_verifier(
+            state, client, proposal=analyzer_reply.proposal
+        )
+
+        if verifier_reply.failure:
+            return agent.record(
+                state,
+                final=None,
+                outcome="failure",
+                failure=verifier_reply.failure,
+            )
+
+        if verifier_reply.review.accepted:
+            return agent.record(
+                state,
+                final=analyzer_reply.proposal,
+                outcome="accepted",
+                failure=None,
+            )
+
+        if state.round == MAX_SEND_BACKS:
+            justification = (
+                f"No proposal was accepted after {MAX_SEND_BACKS} send-backs. "
+                f"Last rejected verdict: {analyzer_reply.proposal.verdict}. "
+                f"Verifier: {verifier_reply.review.explanation}"
+            )
+            return agent.record(
+                state,
+                final=agent.Proposal("Undetermined", justification, []),
+                outcome="limit_reached",
+                failure=None,
+            )
+        else:
+            state.round += 1
+            previous = analyzer_reply.proposal
+            review = verifier_reply.review

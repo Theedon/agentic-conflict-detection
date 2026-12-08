@@ -1,8 +1,4 @@
-"""The analyzer–verifier loop, with the LLM replaced by a script.
-
-These tests are expected to fail until `run_c` is written. Once it passes them, remove the
-xfail marker: it is strict, so passing tests show up as failures until then.
-"""
+"""The analyzer–verifier loop, with the LLM replaced by a script."""
 
 import pytest
 from c_fixtures import DOC, PAIR, ScriptedClient, accept, answer, retrieve, send_back
@@ -15,8 +11,6 @@ from conflict_detection.agent import (
 )
 from conflict_detection.loop import run_c
 from conflict_detection.retrieval import Retriever
-
-pytestmark = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="run_c is not written yet")
 
 
 @pytest.fixture
