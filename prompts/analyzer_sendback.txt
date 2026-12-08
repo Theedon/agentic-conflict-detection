@@ -1,0 +1,10 @@
+Your previous answer:
+Verdict: {verdict}
+Justification: {justification}
+Cited: {cited}
+
+A reviewer sent it back. Checks that failed:
+{checks}
+Reviewer's explanation: {explanation}
+
+Reconsider your answer.

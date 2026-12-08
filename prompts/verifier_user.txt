@@ -1,0 +1,13 @@
+The pair:
+Requirement {id_1}: {text_1}
+Requirement {id_2}: {text_2}
+
+Other requirements the specialist saw:
+{context}
+
+The specialist's answer:
+Verdict: {verdict}
+Justification: {justification}
+Cited: {cited}
+
+Check the answer.
