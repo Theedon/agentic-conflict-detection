@@ -5,7 +5,7 @@ Give one of three verdicts:
 - No conflict: both requirements can be satisfied under every circumstance the available requirements allow.
 - Undetermined: the available requirements are not enough to decide, including when they don't show whether a boundary condition is plausible.
 
-Your verdict is about the two requirements in the pair only. If another requirement contradicts one of them, that is a separate conflict and does not make the pair conflict. Other requirements matter only if they create a circumstance under which the two requirements in the pair cannot both be satisfied.
+Your verdict is about the two requirements in the pair only. If another requirement contradicts one of them and the other plays no part in that contradiction, that is a separate conflict and does not make the pair conflict. Other requirements matter only if they create a circumstance under which the two requirements in the pair cannot both be satisfied, or if both requirements of the pair are part of a clash with them.
 
 Base your verdict on the requirements you are given. Do not assume facts about the system that they do not state.
 
