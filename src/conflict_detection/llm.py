@@ -1,4 +1,8 @@
-"""Gemini client: one structured verdict per call, cached on disk, with retries and a spending cap.
+"""Gemini client: one structured JSON answer per call, cached on disk, with retries and a spending cap.
+
+By default an answer is a verdict (configurations A and B). C's analyzer and verifier pass their
+own schema and check; the request for the default schema is unchanged, so A and B's cache keys
+are too.
 
 Every successful call is cached under a hash of everything that can change its output (model,
 prompts, generation settings), so re-running costs nothing and gives identical answers. The
@@ -70,23 +74,24 @@ class Answer:
     cache_key: str | None = None
     raw_text: str | None = None
     errors: list[str] = field(default_factory=list)
+    data: dict | None = None  # the whole parsed answer, for schemas with more than a verdict
 
 
-def generation_config() -> dict:
+def generation_config(schema: dict = SCHEMA) -> dict:
     return {
         "temperature": config.TEMPERATURE,
         "maxOutputTokens": config.MAX_OUTPUT_TOKENS,
         "thinkingConfig": {"thinkingLevel": config.THINKING_LEVEL},
         "responseMimeType": "application/json",
-        "responseJsonSchema": SCHEMA,
+        "responseJsonSchema": schema,
     }
 
 
-def request_body(system: str, user: str) -> dict:
+def request_body(system: str, user: str, schema: dict = SCHEMA) -> dict:
     return {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
-        "generationConfig": generation_config(),
+        "generationConfig": generation_config(schema),
     }
 
 
@@ -103,8 +108,18 @@ def _normalise_id(req_id: str) -> str:
     return req_id.removeprefix("Requirement ").strip()
 
 
-def parse(response: dict) -> tuple[str, str, list[str], str]:
-    """Return (verdict, justification, cited IDs, raw text), or raise _Retryable."""
+def normalise_ids(ids: object) -> list[str]:
+    return [_normalise_id(str(x)) for x in ids or []]
+
+
+def check_verdict(data: dict) -> None:
+    """The default check: a verdict from the three and a justification. Raises _Retryable if not."""
+    if data.get("verdict") not in VERDICTS or not isinstance(data.get("justification"), str):
+        raise _Retryable(f"answer does not match the schema: {json.dumps(data)[:200]}")
+
+
+def parse(response: dict, check: Callable[[dict], None] = check_verdict) -> tuple[dict, str]:
+    """Return (parsed answer, raw text), or raise _Retryable."""
     candidates = response.get("candidates") or []
     if not candidates:
         raise _Retryable(f"no candidates (promptFeedback={response.get('promptFeedback')})")
@@ -116,10 +131,10 @@ def parse(response: dict) -> tuple[str, str, list[str], str]:
         data = json.loads(text)
     except json.JSONDecodeError as e:
         raise _Retryable(f"unreadable JSON: {e}") from e
-    if data.get("verdict") not in VERDICTS or not isinstance(data.get("justification"), str):
-        raise _Retryable(f"answer does not match the schema: {text[:200]}")
-    cited = [_normalise_id(str(x)) for x in data.get("cited_requirements") or []]
-    return data["verdict"], data["justification"], cited, text
+    if not isinstance(data, dict):
+        raise _Retryable(f"answer is not an object: {text[:200]}")
+    check(data)
+    return data, text
 
 
 def _post(url: str, body: dict, api_key: str, timeout: float = 120) -> dict:
@@ -193,8 +208,10 @@ class Client:
         self._sleep = sleep
         self._api_key = api_key
 
-    def ask(self, system: str, user: str, tag: str = "") -> Answer:
-        body = request_body(system, user)
+    def ask(
+        self, system: str, user: str, tag: str = "", schema: dict = SCHEMA, check: Callable[[dict], None] = check_verdict
+    ) -> Answer:
+        body = request_body(system, user, schema)
         key = cache_key(self.model, body)
         path = self.cache_dir / key[:2] / f"{key}.json"
         if path.exists():
@@ -228,13 +245,15 @@ class Client:
             })
             answer.cost_usd += call_cost
             try:
-                verdict, justification, cited, text = parse(response)
+                data, text = parse(response, check)
             except _Retryable as e:
                 answer.errors.append(str(e))
                 if attempt <= RETRIES:
                     self._sleep(2**attempt)
                 continue
-            answer.verdict, answer.justification, answer.cited_requirements, answer.raw_text = verdict, justification, cited, text
+            answer.data, answer.raw_text = data, text
+            answer.verdict, answer.justification = data.get("verdict"), data.get("justification")
+            answer.cited_requirements = normalise_ids(data.get("cited_requirements"))
             answer.input_tokens, answer.output_tokens, answer.thinking_tokens = tokens
             answer.latency_s = round(latency, 3)
             answer.model_version = response.get("modelVersion")
