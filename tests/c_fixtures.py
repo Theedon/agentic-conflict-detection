@@ -1,7 +1,7 @@
 """A small document, a pair and a scripted LLM shared by the configuration C tests."""
 
 from conflict_detection.data import Document, Requirement
-from conflict_detection.llm import Answer, normalise_ids
+from conflict_detection.llm import Answer, VerdictOutput, normalise_ids
 from conflict_detection.pairs import Pair
 
 DOC = Document("D", tuple(Requirement(f"D-{i}", "D", t) for i, t in enumerate([
@@ -24,21 +24,20 @@ PAIR = Pair("D", "D-2", "D-3", DOC.requirements[1].text, DOC.requirements[2].tex
 class ScriptedClient:
     """Stands in for `llm.Client`: returns scripted answers in order and records every request.
 
-    Each script item is an answer dict, checked with the caller's check as the real client would,
-    or "fail" for a call that fails after all its retries.
+    Each script item is an answer dict, checked against the caller's output model as the real
+    client would, or "fail" for a call that fails after all its retries.
     """
 
     def __init__(self, *script):
         self.script = list(script)
         self.requests = []
 
-    def ask(self, system, user, tag="", schema=None, check=None):
-        self.requests.append({"system": system, "user": user, "tag": tag, "schema": schema})
+    def ask(self, system, user, tag="", output=VerdictOutput):
+        self.requests.append({"system": system, "user": user, "tag": tag, "output": output})
         item = self.script.pop(0)
         if item == "fail":
             return Answer(None, None, [], failure="scripted failure", attempts=4)
-        if check is not None:
-            check(item)
+        output.model_validate(item)
         return Answer(item.get("verdict"), item.get("justification"), normalise_ids(item.get("cited_requirements")),
                       failure=None, input_tokens=100, output_tokens=20, cost_usd=0.001, attempts=1, data=item)
 

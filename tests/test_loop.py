@@ -8,10 +8,10 @@ import pytest
 from c_fixtures import DOC, PAIR, ScriptedClient, accept, answer, retrieve, send_back
 
 from conflict_detection.agent import (
-    ANALYZER_ANSWER_SCHEMA,
     ROUTE_AFTER_SEND_BACK,
     ROUTE_ANALYZER,
     ROUTE_INITIAL,
+    AnalyzerAnswerOutput,
 )
 from conflict_detection.loop import run_c
 from conflict_detection.retrieval import Retriever
@@ -38,7 +38,7 @@ def test_accepted_first_proposal(run):
 def test_one_retrieval_then_the_analyzer_must_answer(run):
     rec, client = run(retrieve("email sent on lock"), answer("Conflict"), accept())
     assert [r["route"] for r in rec["retrievals"]] == [ROUTE_INITIAL, ROUTE_ANALYZER]
-    assert client.requests[1]["schema"] == ANALYZER_ANSWER_SCHEMA
+    assert client.requests[1]["output"] is AnalyzerAnswerOutput
     assert rec["verdict"] == "Conflict"
 
 

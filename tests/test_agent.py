@@ -1,21 +1,21 @@
-"""Configuration C's building blocks: messages, retrieval routes, answer checks and records."""
+"""Configuration C's building blocks: messages, retrieval routes, output models and records."""
 
 import pytest
 from c_fixtures import DOC, PAIR, ScriptedClient, accept, answer
+from pydantic import ValidationError
 
 from conflict_detection import config
 from conflict_detection.agent import (
-    ANALYZER_ANSWER_SCHEMA,
-    ANALYZER_SCHEMA,
     ROUTE_ANALYZER,
     ROUTE_INITIAL,
+    AnalyzerAnswerOutput,
+    AnalyzerOutput,
     Proposal,
     Review,
+    VerifierOutput,
     analyzer_messages,
     ask_analyzer,
     ask_verifier,
-    check_analyzer,
-    check_verifier,
     record,
     retrieve_more,
     start,
@@ -23,7 +23,7 @@ from conflict_detection.agent import (
     verifier_messages,
 )
 from conflict_detection.configurations import build_messages, load_prompt
-from conflict_detection.llm import _Retryable, cache_key, request_body
+from conflict_detection.llm import cache_key, request_body, wire_schema
 from conflict_detection.retrieval import Retriever
 
 
@@ -77,22 +77,37 @@ def test_verifier_sees_the_analyzers_instructions_every_check_and_all_context(re
     assert all(f"Requirement {h.id}: {h.text}" in user for h in state.context)
 
 
-def test_analyzer_answers_are_checked():
-    check_analyzer(True)(answer())
-    check_analyzer(True)({"action": "retrieve", "query": "email"})
-    for bad, allow in [({"action": "retrieve", "query": "email"}, False), ({"action": "retrieve", "query": " "}, True),
-                       (answer(verdict="Maybe"), True), ({"verdict": "Conflict"}, True)]:
-        with pytest.raises(_Retryable):
-            check_analyzer(allow)(bad)
+def test_analyzer_output_must_fit_its_action():
+    AnalyzerOutput.model_validate(answer())
+    AnalyzerOutput.model_validate({"action": "retrieve", "query": "email"})
+    AnalyzerAnswerOutput.model_validate(answer())
+    for bad, output in [({"action": "retrieve", "query": "email"}, AnalyzerAnswerOutput),
+                        ({"action": "retrieve", "query": " "}, AnalyzerOutput),
+                        ({"action": "retrieve"}, AnalyzerOutput),
+                        (answer(verdict="Maybe"), AnalyzerOutput),
+                        ({"action": "answer", "verdict": "Conflict"}, AnalyzerOutput),
+                        ({"verdict": "Conflict"}, AnalyzerOutput)]:
+        with pytest.raises(ValidationError):
+            output.model_validate(bad)
 
 
-def test_verifier_reviews_are_checked():
-    check_verifier(accept())
+def test_verifier_output_names_only_real_checks():
+    VerifierOutput.model_validate(accept())
     for bad in [{"decision": "reject", "failed_checks": [], "explanation": ""},
                 {"decision": "send_back", "failed_checks": [7], "explanation": "x"},
                 {"decision": "send_back", "failed_checks": "3", "explanation": "x"}]:
-        with pytest.raises(_Retryable):
-            check_verifier(bad)
+        with pytest.raises(ValidationError):
+            VerifierOutput.model_validate(bad)
+
+
+def test_analyzer_schema_is_flat_with_only_action_required():
+    """Gemini gets plain types: no null branches, defaults, titles or docstrings from Pydantic."""
+    schema = wire_schema(AnalyzerOutput)
+    assert schema["required"] == ["action"] and set(schema) == {"type", "properties", "required"}
+    assert schema["properties"]["query"] == {
+        "type": "string", "description": "Only when action is retrieve: what the requirement you need is about."}
+    assert schema["properties"]["verdict"] == {"type": "string", "enum": ["Conflict", "No conflict", "Undetermined"]}
+    assert wire_schema(AnalyzerAnswerOutput)["properties"]["action"] == {"type": "string", "enum": ["answer"]}
 
 
 def test_retrieval_is_offered_only_while_allowed(retriever):
@@ -100,7 +115,7 @@ def test_retrieval_is_offered_only_while_allowed(retriever):
     client = ScriptedClient(answer(), answer())
     ask_analyzer(state, client, allow_retrieve=True)
     ask_analyzer(state, client, allow_retrieve=False)
-    assert [r["schema"] for r in client.requests] == [ANALYZER_SCHEMA, ANALYZER_ANSWER_SCHEMA]
+    assert [r["output"] for r in client.requests] == [AnalyzerOutput, AnalyzerAnswerOutput]
 
 
 def test_record_totals_every_call_and_keeps_the_trace(retriever):

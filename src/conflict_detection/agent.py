@@ -9,6 +9,9 @@ every call (role, round, tokens, messages) and every retrieval (query, IDs, scor
 - The **verifier** checks a proposal against a numbered checklist and accepts it or sends it
   back, naming the failed checks. It never gives a verdict of its own.
 
+What each role may write is a Pydantic model (`AnalyzerOutput`, `AnalyzerAnswerOutput`,
+`VerifierOutput`): the client sends its schema to Gemini and retries an answer that fails it.
+
 Each analyzer call is one self-contained message rebuilt from the state: the pair, the initial
 context exactly as B gives it, any requirements retrieved since (each block under its query),
 and after a send-back the previous proposal with the verifier's review.
@@ -18,50 +21,20 @@ from __future__ import annotations
 
 import re
 from dataclasses import asdict, dataclass, field
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from conflict_detection import config
 from conflict_detection.configurations import context_query, load_prompt
 from conflict_detection.data import Document
-from conflict_detection.llm import VERDICTS, Answer, Client, _Retryable, check_verdict
+from conflict_detection.llm import Answer, Client, RequirementId, Verdict, normalise_ids
 from conflict_detection.pairs import Pair
 from conflict_detection.retrieval import Hit, Retriever
 
 ROUTE_INITIAL = "initial"
 ROUTE_ANALYZER = "analyzer"  # the analyzer asked on its own, before any send-back
 ROUTE_AFTER_SEND_BACK = "after_send_back"
-
-_ANSWER_FIELDS = {
-    "verdict": {"type": "string", "enum": list(VERDICTS)},
-    "justification": {"type": "string"},
-    "cited_requirements": {
-        "type": "array",
-        "items": {"type": "string", "description": "A requirement ID exactly as given, such as P2-49."},
-    },
-}
-ANALYZER_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "action": {"type": "string", "enum": ["answer", "retrieve"]},
-        "query": {"type": "string", "description": "Only when action is retrieve: what the requirement you need is about."},
-        **_ANSWER_FIELDS,
-    },
-    "required": ["action"],
-}
-ANALYZER_ANSWER_SCHEMA = {
-    "type": "object",
-    "properties": {"action": {"type": "string", "enum": ["answer"]}, **_ANSWER_FIELDS},
-    "required": ["action", "verdict", "justification", "cited_requirements"],
-}
-VERIFIER_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "decision": {"type": "string", "enum": ["accept", "send_back"]},
-        "failed_checks": {"type": "array", "items": {"type": "integer", "description": "The number of a check that fails."}},
-        "explanation": {"type": "string"},
-    },
-    "required": ["decision", "failed_checks", "explanation"],
-}
-
 
 def verifier_checks() -> dict[int, str]:
     """The verifier's checklist, by number, read from prompts/verifier_checks.txt."""
@@ -72,26 +45,56 @@ def verifier_checks() -> dict[int, str]:
     return checks
 
 
-def check_analyzer(allow_retrieve: bool):
-    def check(data: dict) -> None:
-        action = data.get("action")
-        if action == "retrieve" and allow_retrieve:
-            if not isinstance(data.get("query"), str) or not data["query"].strip():
-                raise _Retryable("retrieve without a query")
-        elif action == "answer":
-            check_verdict(data)
-        else:
-            raise _Retryable(f"unexpected action {action!r}")
-    return check
+class AnalyzerAnswerOutput(BaseModel):
+    """The analyzer's answer; its whole output once it may no longer ask for a retrieval."""
+
+    action: Literal["answer"]
+    verdict: Verdict
+    justification: str
+    cited_requirements: list[RequirementId]
+
+    def proposal(self) -> Proposal:
+        return Proposal(self.verdict, self.justification, normalise_ids(self.cited_requirements))
 
 
-def check_verifier(data: dict) -> None:
-    if data.get("decision") not in ("accept", "send_back") or not isinstance(data.get("explanation"), str):
-        raise _Retryable("review does not match the schema")
-    numbers = verifier_checks()
-    failed = data.get("failed_checks")
-    if not isinstance(failed, list) or any(not isinstance(n, int) or n not in numbers for n in failed):
-        raise _Retryable(f"failed_checks must be check numbers {sorted(numbers)}: {failed!r}")
+class AnalyzerOutput(BaseModel):
+    """The analyzer's output while it may still ask for a retrieval: an answer, or a query.
+
+    Gemini gets one flat schema in which only `action` is required. Which other fields must be
+    filled depends on the action, and that rule is checked here: a retrieval needs a query, and
+    an answer must be a complete `AnalyzerAnswerOutput`.
+    """
+
+    action: Literal["answer", "retrieve"]
+    query: str = Field("", description="Only when action is retrieve: what the requirement you need is about.")
+    verdict: Verdict | None = None
+    justification: str | None = None
+    cited_requirements: list[RequirementId] | None = None
+
+    @model_validator(mode="after")
+    def _fields_for_the_action(self) -> Self:
+        if self.action == "retrieve" and not self.query.strip():
+            raise ValueError("a retrieval needs a query")
+        if self.action == "answer":
+            self.answer()
+        return self
+
+    def answer(self) -> AnalyzerAnswerOutput:
+        return AnalyzerAnswerOutput.model_validate(self.model_dump(exclude={"query"}))
+
+
+class VerifierOutput(BaseModel):
+    decision: Literal["accept", "send_back"]
+    failed_checks: list[Annotated[int, Field(description="The number of a check that fails.")]]
+    explanation: str
+
+    @field_validator("failed_checks")
+    @classmethod
+    def _known_checks(cls, failed: list[int]) -> list[int]:
+        numbers = verifier_checks()
+        if unknown := [n for n in failed if n not in numbers]:
+            raise ValueError(f"{unknown} are not check numbers {sorted(numbers)}")
+        return failed
 
 
 @dataclass
@@ -208,15 +211,18 @@ def analyzer_messages(state: CState, previous: Proposal | None = None, review: R
 def ask_analyzer(state: CState, client: Client, previous: Proposal | None = None, review: Review | None = None,
                  allow_retrieve: bool = True) -> AnalyzerReply:
     system, user = analyzer_messages(state, previous, review, allow_retrieve)
-    schema = ANALYZER_SCHEMA if allow_retrieve else ANALYZER_ANSWER_SCHEMA
     n = sum(c.role == "analyzer" for c in state.calls)
-    ans = client.ask(system, user, tag=f"{state.tag}/analyzer/{n}", schema=schema, check=check_analyzer(allow_retrieve))
+    output = AnalyzerOutput if allow_retrieve else AnalyzerAnswerOutput
+    ans = client.ask(system, user, tag=f"{state.tag}/analyzer/{n}", output=output)
     state.calls.append(Call("analyzer", state.round, ans, system, user))
     if ans.failure:
         return AnalyzerReply(failure=ans.failure)
-    if ans.data["action"] == "retrieve":
-        return AnalyzerReply(query=ans.data["query"].strip())
-    return AnalyzerReply(proposal=Proposal(ans.verdict, ans.justification, ans.cited_requirements))
+    if allow_retrieve:
+        out = ans.parsed(AnalyzerOutput)
+        if out.action == "retrieve":
+            return AnalyzerReply(query=out.query.strip())
+        return AnalyzerReply(proposal=out.answer().proposal())
+    return AnalyzerReply(proposal=ans.parsed(AnalyzerAnswerOutput).proposal())
 
 
 def verifier_messages(state: CState, proposal: Proposal) -> tuple[str, str]:
@@ -233,12 +239,12 @@ def verifier_messages(state: CState, proposal: Proposal) -> tuple[str, str]:
 def ask_verifier(state: CState, client: Client, proposal: Proposal) -> VerifierReply:
     system, user = verifier_messages(state, proposal)
     n = sum(c.role == "verifier" for c in state.calls)
-    ans = client.ask(system, user, tag=f"{state.tag}/verifier/{n}", schema=VERIFIER_SCHEMA, check=check_verifier)
+    ans = client.ask(system, user, tag=f"{state.tag}/verifier/{n}", output=VerifierOutput)
     state.calls.append(Call("verifier", state.round, ans, system, user))
     if ans.failure:
         return VerifierReply(failure=ans.failure)
-    d = ans.data
-    return VerifierReply(review=Review(d["decision"] == "accept", sorted(set(d["failed_checks"])), d["explanation"]))
+    out = ans.parsed(VerifierOutput)
+    return VerifierReply(review=Review(out.decision == "accept", sorted(set(out.failed_checks)), out.explanation))
 
 
 def record(state: CState, final: Proposal | None, outcome: str, failure: str | None = None) -> dict:
