@@ -2,5 +2,5 @@
 2. No invented facts: every fact the justification relies on is stated by a requirement it cites.
 3. Where the boundary condition comes from: if a Conflict depends on a boundary condition, one that comes from outside the system (time, users, inputs, markets, failures) only needs to be plausible. One that depends on the system itself doing or having something must be established by one of the requirements shown. If none establishes it, the answer should be Undetermined.
 4. A justified Undetermined: an Undetermined says what is missing, and what it names is really not among the requirements shown.
-5. Consistent: the justification supports the verdict given.
-6. Nothing overlooked: a No conflict did not overlook a requirement shown that creates a circumstance under which the pair cannot both be satisfied, or a clash that both requirements of the pair take part in.
+5. Consistent: the justification, as written, supports the verdict given. Judge only whether it argues for the verdict it gives, not whether you would read the requirements the same way.
+6. Nothing overlooked: a No conflict did not overlook a requirement shown that creates a circumstance under which the two requirements of the pair cannot both be satisfied, or a clash that both of them take part in. A clash between another requirement and only one of them is not overlooked: it is not this pair's conflict.
