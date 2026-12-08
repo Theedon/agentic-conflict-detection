@@ -1,4 +1,9 @@
-"""Gemini client: one structured verdict per call, cached on disk, with retries and a spending cap.
+"""Gemini client: one structured JSON answer per call, cached on disk, with retries and a spending cap.
+
+Each call names the shape of its answer as a Pydantic model: by default `VerdictOutput`
+(configurations A and B); C's analyzer and verifier pass their own. The model gives both the JSON
+schema sent to Gemini (`wire_schema`) and the check the answer must pass, so the two cannot drift
+apart. An answer that fails the check is retried like any other bad response.
 
 Every successful call is cached under a hash of everything that can change its output (model,
 prompts, generation settings), so re-running costs nothing and gives identical answers. The
@@ -18,23 +23,61 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Annotated, Literal, get_args
+
+from pydantic import BaseModel, Field, ValidationError
 
 from conflict_detection import config
 
-VERDICTS = ("Conflict", "No conflict", "Undetermined")
+Verdict = Literal["Conflict", "No conflict", "Undetermined"]
+VERDICTS: tuple[str, ...] = get_args(Verdict)
 
-SCHEMA = {
-    "type": "object",
-    "properties": {
-        "verdict": {"type": "string", "enum": list(VERDICTS)},
-        "justification": {"type": "string"},
-        "cited_requirements": {
-            "type": "array",
-            "items": {"type": "string", "description": "A requirement ID exactly as given, such as P2-49."},
-        },
-    },
-    "required": ["verdict", "justification", "cited_requirements"],
-}
+RequirementId = Annotated[str, Field(description="A requirement ID exactly as given, such as P2-49.")]
+
+
+class VerdictOutput(BaseModel):
+    """A verdict with its justification: the answer configurations A and B ask for."""
+
+    verdict: Verdict
+    justification: str
+    cited_requirements: list[RequirementId]
+
+
+def wire_schema(output: type[BaseModel]) -> dict:
+    """The JSON schema sent to Gemini for `output`: Pydantic's schema without what Gemini doesn't need.
+
+    Field descriptions are kept: they are written for the model. Dropped or rewritten:
+    - the model's own description, which Pydantic takes from the class docstring, written for
+      readers of the code;
+    - every "title" (Pydantic names each field) and "default";
+    - an optional field, which Pydantic writes as `anyOf: [<type>, {"type": "null"}]`, becomes
+      plain `<type>` and is simply left out of "required";
+    - a one-value Literal, which Pydantic writes as "const", becomes a one-value "enum".
+    The result is the minimal schema the project has always sent, so the requests, and with them
+    the cache keys, do not depend on Pydantic's conventions.
+    """
+    schema = _clean(output.model_json_schema())
+    schema.pop("description", None)
+    return schema
+
+
+def _clean(schema: dict) -> dict:
+    schema = {k: v for k, v in schema.items() if k not in ("title", "default")}
+    branches = schema.get("anyOf")
+    if isinstance(branches, list) and len(branches) == 2 and {"type": "null"} in branches:
+        (kept,) = [b for b in branches if b != {"type": "null"}]
+        schema = {**kept, **{k: v for k, v in schema.items() if k != "anyOf"}}
+    if "const" in schema:
+        schema["enum"] = [schema.pop("const")]
+    for key, value in schema.items():
+        if key in ("properties", "$defs"):  # a mapping from names to schemas, not a schema itself
+            schema[key] = {name: _clean(sub) for name, sub in value.items()}
+        elif key in ("items", "additionalProperties") and isinstance(value, dict):
+            schema[key] = _clean(value)
+        elif key in ("anyOf", "oneOf", "allOf"):
+            schema[key] = [_clean(sub) for sub in value]
+    return schema
+
 
 ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 RETRIES = 3
@@ -70,23 +113,30 @@ class Answer:
     cache_key: str | None = None
     raw_text: str | None = None
     errors: list[str] = field(default_factory=list)
+    data: dict | None = None  # the whole answer as written, for outputs with more than a verdict
+
+    def parsed[T: BaseModel](self, output: type[T]) -> T:
+        """The answer as an `output` object. Only for a call that succeeded."""
+        if self.data is None:
+            raise ValueError(f"no answer to parse: {self.failure or 'answer has no data'}")
+        return output.model_validate(self.data)
 
 
-def generation_config() -> dict:
+def generation_config(output: type[BaseModel] = VerdictOutput) -> dict:
     return {
         "temperature": config.TEMPERATURE,
         "maxOutputTokens": config.MAX_OUTPUT_TOKENS,
         "thinkingConfig": {"thinkingLevel": config.THINKING_LEVEL},
         "responseMimeType": "application/json",
-        "responseJsonSchema": SCHEMA,
+        "responseJsonSchema": wire_schema(output),
     }
 
 
-def request_body(system: str, user: str) -> dict:
+def request_body(system: str, user: str, output: type[BaseModel] = VerdictOutput) -> dict:
     return {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
-        "generationConfig": generation_config(),
+        "generationConfig": generation_config(output),
     }
 
 
@@ -103,8 +153,15 @@ def _normalise_id(req_id: str) -> str:
     return req_id.removeprefix("Requirement ").strip()
 
 
-def parse(response: dict) -> tuple[str, str, list[str], str]:
-    """Return (verdict, justification, cited IDs, raw text), or raise _Retryable."""
+def normalise_ids(ids: list[str] | None) -> list[str]:
+    return [_normalise_id(str(x)) for x in ids or []]
+
+
+def parse(response: dict, output: type[BaseModel] = VerdictOutput) -> tuple[dict, str]:
+    """Return (answer, raw text), with the answer checked against `output`, or raise _Retryable.
+
+    The answer is returned as the JSON object the model wrote, which is what the cache keeps.
+    """
     candidates = response.get("candidates") or []
     if not candidates:
         raise _Retryable(f"no candidates (promptFeedback={response.get('promptFeedback')})")
@@ -116,10 +173,14 @@ def parse(response: dict) -> tuple[str, str, list[str], str]:
         data = json.loads(text)
     except json.JSONDecodeError as e:
         raise _Retryable(f"unreadable JSON: {e}") from e
-    if data.get("verdict") not in VERDICTS or not isinstance(data.get("justification"), str):
-        raise _Retryable(f"answer does not match the schema: {text[:200]}")
-    cited = [_normalise_id(str(x)) for x in data.get("cited_requirements") or []]
-    return data["verdict"], data["justification"], cited, text
+    if not isinstance(data, dict):
+        raise _Retryable(f"answer is not an object: {text[:200]}")
+    try:
+        output.model_validate(data)
+    except ValidationError as e:
+        problems = "; ".join(f"{'.'.join(map(str, err['loc'])) or 'answer'}: {err['msg']}" for err in e.errors())
+        raise _Retryable(f"answer does not match {output.__name__}: {problems}") from e
+    return data, text
 
 
 def _post(url: str, body: dict, api_key: str, timeout: float = 120) -> dict:
@@ -193,8 +254,10 @@ class Client:
         self._sleep = sleep
         self._api_key = api_key
 
-    def ask(self, system: str, user: str, tag: str = "") -> Answer:
-        body = request_body(system, user)
+    def ask(
+        self, system: str, user: str, tag: str = "", output: type[BaseModel] = VerdictOutput
+    ) -> Answer:
+        body = request_body(system, user, output)
         key = cache_key(self.model, body)
         path = self.cache_dir / key[:2] / f"{key}.json"
         if path.exists():
@@ -228,13 +291,15 @@ class Client:
             })
             answer.cost_usd += call_cost
             try:
-                verdict, justification, cited, text = parse(response)
+                data, text = parse(response, output)
             except _Retryable as e:
                 answer.errors.append(str(e))
                 if attempt <= RETRIES:
                     self._sleep(2**attempt)
                 continue
-            answer.verdict, answer.justification, answer.cited_requirements, answer.raw_text = verdict, justification, cited, text
+            answer.data, answer.raw_text = data, text
+            answer.verdict, answer.justification = data.get("verdict"), data.get("justification")
+            answer.cited_requirements = normalise_ids(data.get("cited_requirements"))
             answer.input_tokens, answer.output_tokens, answer.thinking_tokens = tokens
             answer.latency_s = round(latency, 3)
             answer.model_version = response.get("modelVersion")

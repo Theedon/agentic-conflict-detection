@@ -9,7 +9,9 @@ from conflict_detection.llm import (
     Client,
     FatalAPIError,
     Ledger,
+    VerdictOutput,
     _Retryable,
+    wire_schema,
 )
 
 
@@ -84,3 +86,25 @@ def test_spending_cap_refuses_a_call_that_could_exceed_it(make_client):
     with pytest.raises(BudgetExceeded):
         make_client(api, total_cap=0.001).ask("sys", "user")
     assert api.calls == 0
+
+
+def test_answer_that_breaks_the_model_is_retried(make_client):
+    ans = make_client(FakeAPI(response(verdict="Maybe"), response())).ask("sys", "user")
+    assert ans.verdict == "Conflict" and ans.attempts == 2
+    assert ans.errors[0].startswith("answer does not match VerdictOutput: verdict:")
+
+
+def test_verdict_schema_is_exactly_what_a_and_b_have_always_sent():
+    """A and B's cached answers are keyed on the request, schema included."""
+    assert wire_schema(VerdictOutput) == {
+        "type": "object",
+        "properties": {
+            "verdict": {"type": "string", "enum": ["Conflict", "No conflict", "Undetermined"]},
+            "justification": {"type": "string"},
+            "cited_requirements": {
+                "type": "array",
+                "items": {"type": "string", "description": "A requirement ID exactly as given, such as P2-49."},
+            },
+        },
+        "required": ["verdict", "justification", "cited_requirements"],
+    }

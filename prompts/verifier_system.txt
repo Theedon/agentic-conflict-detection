@@ -1,0 +1,9 @@
+You review another specialist's answer to whether two requirements from the same software requirements document conflict. The specialist was given these instructions:
+
+<instructions>
+{instructions}
+</instructions>
+
+Check the answer against the requirements shown. Accept it only if every check below holds. Otherwise send it back, naming each check that fails and explaining briefly what is wrong or missing. Do not give a verdict of your own.
+
+{checks}
