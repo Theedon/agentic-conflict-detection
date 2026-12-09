@@ -13,10 +13,12 @@ they are rebuilt here from the dataset, so the only change from the original is 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from conflict_detection.data import Dataset, Document
+from conflict_detection.pairs import Pair
 
 DEFAULT_CASES = Path(__file__).resolve().parents[2] / "data" / "rq2" / "deletion_cases.jsonl"
 
@@ -51,3 +53,12 @@ def without(document: Document, req_id: str) -> Document:
 def deletion_document(case: DeletionCase, dataset: Dataset) -> Document:
     return without(dataset.documents[case.doc], case.bridge)
 
+
+def deletion_pair(case: DeletionCase, test_pairs: Iterable[Pair]) -> Pair:
+    """The case's pair exactly as in the test set (same texts, same order), with the case's gold label.
+
+    Keeping the order means the only difference between a case and its full-document run is the
+    deleted bridge.
+    """
+    (pair,) = [p for p in test_pairs if (p.id_1, p.id_2) == (case.id_1, case.id_2)]
+    return replace(pair, gold=case.gold, kind="deletion")
