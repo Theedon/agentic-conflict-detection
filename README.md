@@ -10,9 +10,22 @@ Each candidate pair of natural-language requirements gets a verdict (**Conflict*
 
 An external baseline (Wang et al., PLOS ONE 2026) judges the same pairs.
 
-## Status
+## Frozen setup
 
-Done so far: the dataset loader, the evaluation pair set and the context retriever, with tests.
+The prompts, code and settings used on the test documents are tagged `freeze-v1`.
+
+| | |
+|---|---|
+| LLM | `gemini-3.6-flash`, for every configuration and role |
+| Temperature | 0 |
+| Thinking level | `minimal`, the lowest this model allows; thinking tokens are logged on every call |
+| Maximum output | 1024 tokens |
+| Context | 5 requirements for B and for C's first analysis; up to 5 more per retrieval in C |
+| Send-backs in C | at most 2 |
+| Embedding model | `sentence-transformers/all-mpnet-base-v2`, revision `e8c3b32edf5434bc2275fc9bab85f82640a19130` |
+| Prompt hash | `225eeeebd19d` (over every file in `prompts/`; stored in each record) |
+
+Still to come: metrics with McNemar tests, and the Wang et al. baseline.
 
 ## Setup
 
@@ -22,6 +35,24 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync
 uv run pytest
 ```
+
+Running a configuration needs a Gemini API key, as `GEMINI_API_KEY` in the environment or in `.env`.
+
+## Running a configuration
+
+```
+uv run python scripts/run_config.py --config C --split test
+```
+
+- `--config` is `A`, `B` or `C`.
+- `--split` is `dev`, `test` or `deletion`.
+- `--limit N` runs only the first N pairs, `--max-cost` sets the spending cap for the run in USD (default 2.00), and `--hide-scores` prints only the number of pairs and failures.
+
+Each pair is judged on its own. The run writes one record per pair to `runs/<split>/<config>.jsonl`, with the verdict, justification, prompts, tokens, cost, model version, prompt hash and commit. C's records also hold every analyzer and verifier call and every retrieval.
+
+## Deletion cases
+
+`data/rq2/deletion_cases.jsonl` lists eight composite conflicts whose bridge requirement is deleted. Each case judges its pair, exactly as in the test set, against the document without the bridge. `gold` is the verdict the pair deserves once the bridge is gone, and is scored by exact match. The reduced documents are built in code from the dataset.
 
 ## Evaluation pair set
 
@@ -42,22 +73,30 @@ A document contributes all its conflicts plus three hard negatives per conflict:
 
 ```
 data/raw/fazelnia2024nli/   the dataset as released (see data/raw/fazelnia2024nli/ATTRIBUTION.md)
+data/pairs/                 the evaluation pair set
+data/rq2/                   the deletion cases
+prompts/                    every prompt, one file each
 src/conflict_detection/
+  config.py                 the shared settings
   data.py                   loads and cleans the dataset
   embeddings.py             the pinned sentence-embedding model
   pairs.py                  builds the evaluation pair set
   retrieval.py              the context retriever
-data/pairs/                 the frozen evaluation pair set
+  llm.py                    the Gemini client: output models, cache, retries, spending cap
+  configurations.py         the messages of A and B
+  agent.py                  C's analyzer and verifier calls, retrieval and records
+  loop.py                   C's analyzer–verifier loop
+  deletion.py               the deletion cases and their documents
+  scoring.py                scores records against the answer key
 scripts/build_pairs.py      builds data/pairs/ (run once)
+scripts/run_config.py       runs a configuration
 tests/
 ```
-
-Planned modules (added as they are built): LLM client with on-disk cache, prompts, configurations A/B/C, deletion tests, metrics and McNemar tests, Wang baseline.
 
 ## Reproducibility rules
 
 - **Prompts and code are frozen before any run on the test documents.** Coffee Machine is the only document used for development.
-- **The evaluation pair set is built once and frozen** before any system run.
-- **One pinned Gemini model, temperature 0, thinking off,** for every configuration and role.
-- **Every LLM call is cached on disk,** keyed on prompt and model. The cache entry keeps the original call's tokens and latency, so re-runs are free and reproducible.
+- **The evaluation pair set is built once and frozen** before any system run. The hard negatives and the deletion labels are also checked by hand, without seeing any system's verdicts; a correction from those checks is its own commit.
+- **One Gemini model, temperature 0, minimal thinking,** for every configuration and role.
+- **Every successful LLM call is cached on disk,** keyed on the model and the full request. The cache entry keeps the original call's tokens and latency, so re-runs are free and reproducible.
 - **Every reported number can be recomputed** from the stored run logs.
