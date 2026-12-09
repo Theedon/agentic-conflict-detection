@@ -1,14 +1,18 @@
 import pytest
 
+from conflict_detection import config
+from conflict_detection.configurations import build_messages
 from conflict_detection.data import Document, Requirement, load
 from conflict_detection.deletion import (
     BRIDGE_ROLES,
     VERDICTS,
     deletion_document,
+    deletion_pair,
     read_cases,
     without,
 )
-from conflict_detection.pairs import composite_third_pairs
+from conflict_detection.pairs import composite_third_pairs, read_jsonl
+from conflict_detection.retrieval import Retriever
 
 
 def test_without_removes_exactly_one_requirement_and_keeps_the_order():
@@ -66,3 +70,18 @@ def test_deletion_document_is_the_original_minus_only_the_bridge(ds, cases):
         assert reduced.requirements == tuple(r for r in original.requirements if r.id != c.bridge), c.case
         assert len(reduced.requirements) == len(original.requirements) - 1
         assert {c.id_1, c.id_2} <= {r.id for r in reduced.requirements}
+
+
+def test_only_the_bridge_separates_a_case_from_its_test_set_run(ds, cases, embedder):
+    """Same pair in the same order, and the bridge never reaches the context, even though the same
+    retriever has already embedded the full document."""
+    test_pairs = read_jsonl(config.ROOT / "data" / "pairs" / "pairs_test.jsonl")
+    retriever = Retriever(embedder)
+    for c in cases:
+        pair = deletion_pair(c, test_pairs)
+        full = next(p for p in test_pairs if (p.id_1, p.id_2) == (c.id_1, c.id_2))
+        assert (pair.text_1, pair.text_2, pair.gold) == (full.text_1, full.text_2, c.gold), c.case
+        build_messages("B", full, ds.documents[c.doc], retriever)
+        reduced = build_messages("B", pair, deletion_document(c, ds), retriever)
+        assert c.bridge not in {h.id for h in reduced.context}, c.case
+        assert f"Requirement {c.bridge}:" not in reduced.user, c.case

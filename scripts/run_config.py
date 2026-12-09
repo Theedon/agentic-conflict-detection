@@ -1,12 +1,18 @@
-"""Run configuration A, B or C over a pair set and write one record per pair.
+"""Run configuration A, B or C over a pair set or the deletion cases and write one record per pair.
 
 Usage:
   uv run python scripts/run_config.py --config A --split dev
   uv run python scripts/run_config.py --config B --split dev --max-cost 1.00
   uv run python scripts/run_config.py --config C --split dev --limit 5
+  uv run python scripts/run_config.py --config C --split test --hide-scores
+  uv run python scripts/run_config.py --config C --split deletion
 
 Writes runs/<split>/<config>.jsonl and prints a summary. Calls already in the LLM cache cost
 nothing, so re-running a finished run only rebuilds the records.
+
+The deletion split judges each deletion case's pair against its document without the bridge. Its
+summary never shows scores: the cases are scored by exact match, not as Conflict or not.
+--hide-scores does the same for the other splits, to keep checks of the answer key blind.
 """
 
 import argparse
@@ -18,6 +24,7 @@ from datetime import UTC, datetime
 from conflict_detection import config
 from conflict_detection.configurations import build_messages, prompt_hash
 from conflict_detection.data import load
+from conflict_detection.deletion import deletion_document, deletion_pair, read_cases
 from conflict_detection.embeddings import MODEL_NAME as EMBEDDING_MODEL
 from conflict_detection.llm import BudgetExceeded, Client, Ledger
 from conflict_detection.loop import run_c
@@ -35,13 +42,22 @@ def git_commit() -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", choices=["A", "B", "C"], required=True)
-    ap.add_argument("--split", choices=["dev", "test"], required=True)
+    ap.add_argument("--split", choices=["dev", "test", "deletion"], required=True)
     ap.add_argument("--max-cost", type=float, default=2.0, help="per-run cap in USD (default 2.00)")
     ap.add_argument("--limit", type=int, help="only the first N pairs (for a smoke test)")
+    ap.add_argument("--hide-scores", action="store_true", help="print only the number of pairs and failures")
     args = ap.parse_args()
 
     dataset = load()
-    pairs = read_jsonl(config.ROOT / "data" / "pairs" / f"pairs_{args.split}.jsonl")[: args.limit]
+    pairs_dir = config.ROOT / "data" / "pairs"
+    # One (pair, document, extra record fields) per judgement.
+    if args.split == "deletion":
+        test_pairs = read_jsonl(pairs_dir / "pairs_test.jsonl")
+        items = [(deletion_pair(c, test_pairs), deletion_document(c, dataset), {"case": c.case, "bridge": c.bridge})
+                 for c in read_cases()]
+    else:
+        items = [(p, dataset.documents[p.doc], {}) for p in read_jsonl(pairs_dir / f"pairs_{args.split}.jsonl")]
+    items = items[: args.limit]
     client = Client(ledger=Ledger(run_cap=args.max_cost))
     retriever = Retriever() if args.config in ("B", "C") else None
     meta = {
@@ -55,18 +71,18 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     records = []
     try:
-        for n, pair in enumerate(pairs, 1):
+        for n, (pair, document, extra) in enumerate(items, 1):
             if args.config == "C":
                 tag = f"{args.split}/C/{pair.id_1}|{pair.id_2}"
-                c_record = run_c(pair, dataset.documents[pair.doc], client, retriever, tag=tag)
-                records.append({**meta, "time": datetime.now(UTC).isoformat(timespec="seconds"), **c_record})
+                c_record = run_c(pair, document, client, retriever, tag=tag)
+                records.append({**meta, **extra, "time": datetime.now(UTC).isoformat(timespec="seconds"), **c_record})
                 if n % 20 == 0:
-                    print(f"  {n}/{len(pairs)}", file=sys.stderr)
+                    print(f"  {n}/{len(items)}", file=sys.stderr)
                 continue
-            msgs = build_messages(args.config, pair, dataset.documents[pair.doc], retriever)
+            msgs = build_messages(args.config, pair, document, retriever)
             ans = client.ask(msgs.system, msgs.user, tag=f"{args.split}/{args.config}/{pair.id_1}|{pair.id_2}")
             records.append({
-                **meta, "time": datetime.now(UTC).isoformat(timespec="seconds"),
+                **meta, **extra, "time": datetime.now(UTC).isoformat(timespec="seconds"),
                 "doc": pair.doc, "id_1": pair.id_1, "id_2": pair.id_2, "gold": pair.gold, "kind": pair.kind,
                 "conflict_type": pair.conflict_type,
                 "verdict": ans.verdict, "justification": ans.justification, "cited_requirements": ans.cited_requirements,
@@ -78,16 +94,19 @@ def main() -> None:
                 "system_prompt": msgs.system, "user_prompt": msgs.user,
             })
             if n % 20 == 0:
-                print(f"  {n}/{len(pairs)}", file=sys.stderr)
+                print(f"  {n}/{len(items)}", file=sys.stderr)
     except BudgetExceeded as e:
         print(f"Stopped after {len(records)} pairs: {e}", file=sys.stderr)
 
     with out.open("w", encoding="utf-8") as f:
         for r in records:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    print(f"{args.split} {args.config}: {len(records)}/{len(pairs)} pairs -> {out.relative_to(config.ROOT)}")
-    for k, v in summarise(records).items():
-        print(f"  {k}: {v}")
+    print(f"{args.split} {args.config}: {len(records)}/{len(items)} pairs -> {out.relative_to(config.ROOT)}")
+    if args.hide_scores or args.split == "deletion":
+        print(f"  failures: {sum(1 for r in records if r['failure'])}   (scores hidden)")
+    else:
+        for k, v in summarise(records).items():
+            print(f"  {k}: {v}")
     print(f"  spent this run: ${client.ledger.run_spent:.4f}   project total: ${client.ledger.spent():.4f} of ${config.BUDGET_TOTAL_USD:.2f}")
 
 
