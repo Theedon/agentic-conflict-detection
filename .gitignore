@@ -18,3 +18,7 @@ __pycache__/
 # LLM cache, cost ledger and run outputs
 cache/
 runs/
+
+# Downloaded training data and trained baseline models
+data/external/
+models/
