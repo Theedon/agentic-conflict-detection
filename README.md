@@ -8,7 +8,7 @@ Each candidate pair of natural-language requirements gets a verdict (**Conflict*
 - **B:** the pair plus retrieved context requirements, in a single LLM call.
 - **C:** the same context, then an analyzer–verifier loop (at most 2 send-backs), where the analyzer may retrieve more context.
 
-An external baseline (Wang et al., PLOS ONE 2026) judges the same pairs.
+An external baseline, TSRCDF-SS (Wang et al., PLOS ONE 2026), judges the same pairs.
 
 ## Frozen setup
 
@@ -25,7 +25,7 @@ The prompts, code and settings used on the test documents are tagged `freeze-v1`
 | Embedding model | `sentence-transformers/all-mpnet-base-v2`, revision `e8c3b32edf5434bc2275fc9bab85f82640a19130` |
 | Prompt hash | `225eeeebd19d` (over every file in `prompts/`; stored in each record) |
 
-Still to come: metrics with McNemar tests, and the Wang et al. baseline.
+Still to come: metrics with McNemar tests.
 
 ## Setup
 
@@ -53,6 +53,21 @@ Each pair is judged on its own. The run writes one record per pair to `runs/<spl
 ## Deletion cases
 
 `data/rq2/deletion_cases.jsonl` lists eight composite conflicts whose bridge requirement is deleted. Each case judges its pair, exactly as in the test set, against the document without the bridge. `gold` is the verdict the pair deserves once the bridge is gone, and is scored by exact match. The reduced documents are built in code from the dataset.
+
+## External baseline
+
+```
+uv run python scripts/run_tsrcdf.py --seed 1
+```
+
+TSRCDF-SS is a trained classifier: two fine-tuned sentence encoders (SBERT and SimCSE) and a feed-forward network that labels a pair Conflict or Neutral, scored here as No conflict. This is our own PyTorch implementation, because the authors' released main script does not run. Settings follow the paper, then the released code where the paper is silent. `tsrcdf.py` marks the source of each one.
+
+- **Training data:** 90% of the CN pairs and every Coffee Machine pair. CN is downloaded from the authors' repository on first use. It has no licence, so it isn't redistributed here.
+- **Build check:** macro-F1 on the other 10% of CN must reach 95% (the paper reports 99.3%), or no test pair is predicted.
+- **Seeds:** seed 1 is the reported result. Other seeds only show how much it varies.
+- `--predict-only` reuses a seed's saved model, and `--hide-scores` prints only the number of pairs predicted.
+
+The model and its training log go to `models/tsrcdf/seed<N>/`, and the predictions to `runs/test/TSRCDF-SS_seed<N>.jsonl`. Training one seed takes about 45 minutes on an 8 GB GPU. If loading a model fails offline, set `USE_HUB_KERNELS=0`.
 
 ## Evaluation pair set
 
@@ -88,8 +103,10 @@ src/conflict_detection/
   loop.py                   C's analyzer–verifier loop
   deletion.py               the deletion cases and their documents
   scoring.py                scores records against the answer key
+  tsrcdf.py                 the external baseline: encoders, loss, classifier and training
 scripts/build_pairs.py      builds data/pairs/ (run once)
 scripts/run_config.py       runs a configuration
+scripts/run_tsrcdf.py       trains the external baseline and predicts the test pairs
 tests/
 ```
 
