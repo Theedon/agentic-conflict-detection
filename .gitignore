@@ -15,9 +15,11 @@ __pycache__/
 # Secrets
 .env
 
-# LLM cache, cost ledger and run outputs
+# LLM cache, cost ledger and run outputs, except the final records
 cache/
-runs/
+runs/*
+!runs/test/
+!runs/deletion/
 
 # Downloaded training data and trained baseline models
 data/external/

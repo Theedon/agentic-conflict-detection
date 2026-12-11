@@ -50,6 +50,8 @@ uv run python scripts/run_config.py --config C --split test
 
 Each pair is judged on its own. The run writes one record per pair to `runs/<split>/<config>.jsonl`, with the verdict, justification, prompts, tokens, cost, model version, prompt hash and commit. C's records also hold every analyzer and verifier call and every retrieval.
 
+The final records are committed in `runs/test/` and `runs/deletion/`. The A, B and C test answers date from 9 December 2026, except for the six pairs added by the hard-negative replacement, which were run on 10 December. The test files were then rebuilt over the full pair set from the saved answers, so every record carries the rebuild's time and commit, and `cached` is true for the answers that were reused. Their tokens, cost and latency are those of the original calls.
+
 ## Deletion cases
 
 `data/rq2/deletion_cases.jsonl` lists eight composite conflicts whose bridge requirement is deleted. Each case judges its pair, exactly as in the test set, against the document without the bridge. `gold` is the verdict the pair deserves once the bridge is gone, and is scored by exact match. The reduced documents are built in code from the dataset.
