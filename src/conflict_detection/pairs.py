@@ -5,19 +5,21 @@ conflict), so each document contributes all of its conflicts plus, for each conf
 non-conflicting pairs chosen because their two requirements are the most similar in that
 document. These hard negatives are the pairs most likely to be mistaken for conflicts.
 
-Two kinds of non-conflicting pair are never used as hard negatives:
+Three kinds of non-conflicting pair are never used as hard negatives:
 - near-duplicates (almost the same sentence), which are trivially not conflicts;
 - the unlabelled third pair of each composite group. A composite conflict links three
   requirements, and the answer key labels only two of the three pairs. Read with the third
   requirement as context, the remaining pair can reasonably be called a conflict, so scoring
-  it as "No conflict" would penalise a defensible answer.
+  it as "No conflict" would penalise a defensible answer;
+- pairs removed after a manual review found that they can be read as conflicts the answer key
+  misses (`data/pairs/removed_negatives.json`). The next most similar pair takes their place.
 """
 
 from __future__ import annotations
 
 import difflib
 import json
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import asdict, dataclass, field
 from itertools import combinations
 from pathlib import Path
@@ -49,6 +51,7 @@ class DocumentReport:
     hard_negatives: int
     skipped_near_duplicates: list[tuple[str, str]] = field(default_factory=list)
     skipped_composite_third_pairs: list[tuple[str, str]] = field(default_factory=list)
+    removed_after_review: list[tuple[str, str]] = field(default_factory=list)
     lowest_negative_similarity: float | None = None
 
 
@@ -96,6 +99,7 @@ def build_document_pairs(
     embedder: Embedder,
     negatives_per_conflict: int = NEGATIVES_PER_CONFLICT,
     near_duplicate_threshold: float = NEAR_DUPLICATE_THRESHOLD,
+    removed: Collection[frozenset[str]] = (),
 ) -> tuple[list[Pair], DocumentReport]:
     """All of a document's conflicts (in ID order), then its hard negatives (most similar first)."""
     reqs = document.requirements
@@ -130,6 +134,9 @@ def build_document_pairs(
         if overlap(reqs[i].text, reqs[j].text) >= near_duplicate_threshold:
             report.skipped_near_duplicates.append(ordered)
             continue
+        if ids in removed:
+            report.removed_after_review.append(ordered)
+            continue
         negatives.append(_pair(reqs[i], reqs[j], sim, None))
 
     if len(negatives) < wanted:
@@ -140,14 +147,21 @@ def build_document_pairs(
 
 
 def build_pair_set(
-    dataset: Dataset, documents: Iterable[str], embedder: Embedder
+    dataset: Dataset, documents: Iterable[str], embedder: Embedder, removed: Collection[frozenset[str]] = ()
 ) -> tuple[list[Pair], list[DocumentReport]]:
     pairs, reports = [], []
     for name in documents:
-        doc_pairs, report = build_document_pairs(dataset.documents[name], dataset.conflicts_in(name), embedder)
+        doc_pairs, report = build_document_pairs(
+            dataset.documents[name], dataset.conflicts_in(name), embedder, removed=removed
+        )
         pairs += doc_pairs
         reports.append(report)
     return pairs, reports
+
+
+def read_removed(path: Path) -> set[frozenset[str]]:
+    """The pairs a manual review removed from the hard negatives."""
+    return {frozenset(entry["pair"]) for entry in json.loads(path.read_text(encoding="utf-8"))}
 
 
 def write_jsonl(pairs: Iterable[Pair], path: Path) -> None:

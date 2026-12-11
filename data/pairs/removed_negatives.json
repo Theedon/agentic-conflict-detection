@@ -1,0 +1,8 @@
+[
+  {"pair": ["P2-45", "P2-57"], "reason": "P2-65 is P2-45 plus the word 'any', and P2-57/P2-65 is a labelled conflict."},
+  {"pair": ["Broker-8", "Broker-32"], "reason": "Conflict when the subscriber's account is closed, if deleting its data counts as modifying it."},
+  {"pair": ["Broker-32", "Broker-42"], "reason": "Same clash as Broker-8/Broker-32, for the account's invoices."},
+  {"pair": ["ETCS-30", "ETCS-31"], "reason": "Conflict on a line fitted with several levels when the train is equipped for only some of them: one brakes, the other switches level."},
+  {"pair": ["ETCS-30", "ETCS-46"], "reason": "ETCS-46 repeats ETCS-31, so the same clash as ETCS-30/ETCS-31."},
+  {"pair": ["ETCS-31", "ETCS-43"], "reason": "ETCS-46 repeats ETCS-31, and ETCS-43/ETCS-46 is a labelled conflict."}
+]

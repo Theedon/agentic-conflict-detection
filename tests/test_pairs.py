@@ -18,6 +18,7 @@ from conflict_detection.pairs import (
     composite_third_pairs,
     overlap,
     read_jsonl,
+    read_removed,
 )
 
 PAIRS_DIR = Path(__file__).resolve().parents[1] / "data" / "pairs"
@@ -58,6 +59,17 @@ def test_hard_negatives_skip_conflicts_near_duplicates_and_third_pairs(embedder)
     assert [p.similarity for p in negatives] == sorted((p.similarity for p in negatives), reverse=True)
 
 
+def test_a_removed_pair_is_replaced_by_the_next_most_similar(embedder):
+    doc = _doc("alpha beta gamma delta", "alpha beta gamma epsilon", "alpha beta zeta eta", "alpha theta iota kappa", "lambda mu")
+    before, _ = build_document_pairs(doc, [_conflict(4, 5)], embedder, negatives_per_conflict=4)
+    negatives = [(p.id_1, p.id_2) for p in before if p.kind == "hard_negative"]
+    after, report = build_document_pairs(
+        doc, [_conflict(4, 5)], embedder, negatives_per_conflict=3, removed={frozenset(negatives[1])}
+    )
+    assert [(p.id_1, p.id_2) for p in after if p.kind == "hard_negative"] == [negatives[0], *negatives[2:]]
+    assert report.removed_after_review == [negatives[1]]
+
+
 def test_too_few_candidates_is_an_error(embedder):
     with pytest.raises(ValueError):
         build_document_pairs(_doc("a b", "c d", "e f"), [_conflict(1, 2)], embedder, negatives_per_conflict=3)
@@ -91,11 +103,12 @@ def test_frozen_pair_set(ds, split, docs, n_conflicts):
     per_doc = Counter(p.doc for p in pairs if p.kind == "hard_negative")
     assert per_doc == {d: 3 * len(ds.conflicts_in(d)) for d in docs}
 
+    removed = read_removed(PAIRS_DIR / "removed_negatives.json")
     third = {(d, t) for d in docs for t in composite_third_pairs(ds.conflicts_in(d))}
     for key, p in zip(keys, pairs):
         doc = ds.documents[p.doc]
         assert (p.text_1, p.text_2) == (doc.by_id(p.id_1).text, doc.by_id(p.id_2).text)
         assert p.gold == ("Conflict" if p.kind == "conflict" else "No conflict")
         if p.kind == "hard_negative":
-            assert key not in conflicts and key not in third
+            assert key not in conflicts and key not in third and key[1] not in removed
             assert overlap(p.text_1, p.text_2) < 0.95
