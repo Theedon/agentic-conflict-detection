@@ -21,7 +21,13 @@
             "P2-41"
           ]
         ],
-        "lowest_negative_similarity": 0.6929
+        "removed_after_review": [
+          [
+            "P2-45",
+            "P2-57"
+          ]
+        ],
+        "lowest_negative_similarity": 0.6917
       },
       {
         "doc": "P6",
@@ -39,6 +45,7 @@
             "P6-76"
           ]
         ],
+        "removed_after_review": [],
         "lowest_negative_similarity": 0.77
       },
       {
@@ -77,6 +84,7 @@
             "P10-54"
           ]
         ],
+        "removed_after_review": [],
         "lowest_negative_similarity": 0.7831
       },
       {
@@ -90,7 +98,17 @@
             "Broker-3"
           ]
         ],
-        "lowest_negative_similarity": 0.5751
+        "removed_after_review": [
+          [
+            "Broker-8",
+            "Broker-32"
+          ],
+          [
+            "Broker-32",
+            "Broker-42"
+          ]
+        ],
+        "lowest_negative_similarity": 0.5737
       },
       {
         "doc": "ETCS",
@@ -107,7 +125,21 @@
           ]
         ],
         "skipped_composite_third_pairs": [],
-        "lowest_negative_similarity": 0.6701
+        "removed_after_review": [
+          [
+            "ETCS-30",
+            "ETCS-31"
+          ],
+          [
+            "ETCS-30",
+            "ETCS-46"
+          ],
+          [
+            "ETCS-31",
+            "ETCS-43"
+          ]
+        ],
+        "lowest_negative_similarity": 0.6631
       },
       {
         "doc": "Library",
@@ -115,6 +147,7 @@
         "hard_negatives": 60,
         "skipped_near_duplicates": [],
         "skipped_composite_third_pairs": [],
+        "removed_after_review": [],
         "lowest_negative_similarity": 0.6615
       }
     ],
@@ -125,6 +158,7 @@
         "hard_negatives": 78,
         "skipped_near_duplicates": [],
         "skipped_composite_third_pairs": [],
+        "removed_after_review": [],
         "lowest_negative_similarity": 0.4342
       }
     ]
