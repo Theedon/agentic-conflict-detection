@@ -80,7 +80,7 @@ Each line is one pair: `doc`, `id_1`, `id_2`, `text_1`, `text_2`, `gold` (the an
 
 A document contributes all its conflicts plus three hard negatives per conflict: its most similar non-conflicting pairs. Near-duplicate pairs (character overlap ≥ 0.95) are skipped, as is the unlabelled third pair of each composite group, which can reasonably be read as a conflict when the third requirement is taken into account. `build_report.json` lists every skipped pair. The files are built with `uv run python scripts/build_pairs.py`.
 
-After `freeze-v1`, a manual review of the hard negatives, done before anyone looked at the test verdicts, replaced 6 of the 291 test pairs with the next most similar ones. They can be read as conflicts the answer key misses; `removed_negatives.json` gives the reason for each. Prompts, code and settings for the configurations did not change. The files had been rebuilt once before any run, when the loader started decoding Excel character escapes in 13 P6 and P10 texts; the corrected texts changed one P6 hard negative (P6-84/P6-85 replaced by P6-63/P6-67).
+After `freeze-v1`, a manual review of the hard negatives, done before anyone looked at the test verdicts, replaced 6 of the 291 test pairs with the next most similar ones. The six removed pairs can be read as conflicts the answer key misses; `removed_negatives.json` gives the reason for each. Prompts, code and settings for the configurations did not change. The files had been rebuilt once before any run, when the loader started decoding Excel character escapes in 13 P6 and P10 texts; the corrected texts changed one P6 hard negative (P6-84/P6-85 replaced by P6-63/P6-67).
 
 ## Context retriever
 
