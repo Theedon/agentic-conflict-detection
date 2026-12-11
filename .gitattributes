@@ -1,0 +1,2 @@
+# Generated run records: keep them collapsed in diffs.
+runs/**/*.jsonl linguist-generated=true -diff
