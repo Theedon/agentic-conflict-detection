@@ -1,0 +1,186 @@
+{
+  "systems": {
+    "A": {
+      "pairs": 388,
+      "tp": 77,
+      "fp": 6,
+      "fn": 20,
+      "precision": 0.928,
+      "recall": 0.794,
+      "f1": 0.856,
+      "accuracy": 0.933,
+      "undetermined": 1,
+      "failures": 0,
+      "input_tokens_per_pair": 348.37371134020617,
+      "output_tokens_per_pair": 102.3118556701031,
+      "thinking_tokens_per_pair": 0.0,
+      "llm_calls_per_pair": 1.0,
+      "cost_usd": 0.2502405
+    },
+    "B": {
+      "pairs": 388,
+      "tp": 74,
+      "fp": 11,
+      "fn": 23,
+      "precision": 0.871,
+      "recall": 0.763,
+      "f1": 0.813,
+      "accuracy": 0.912,
+      "undetermined": 0,
+      "failures": 0,
+      "input_tokens_per_pair": 547.6572164948453,
+      "output_tokens_per_pair": 104.57731958762886,
+      "thinking_tokens_per_pair": 0.0,
+      "llm_calls_per_pair": 1.0,
+      "cost_usd": 0.31152825
+    },
+    "C": {
+      "pairs": 388,
+      "tp": 73,
+      "fp": 9,
+      "fn": 24,
+      "precision": 0.89,
+      "recall": 0.753,
+      "f1": 0.816,
+      "accuracy": 0.915,
+      "undetermined": 12,
+      "failures": 0,
+      "input_tokens_per_pair": 1801.708762886598,
+      "output_tokens_per_pair": 218.5798969072165,
+      "thinking_tokens_per_pair": 0.0,
+      "llm_calls_per_pair": 2.2396907216494846,
+      "cost_usd": 0.842331
+    },
+    "TSRCDF-SS seed 1": {
+      "pairs": 388,
+      "tp": 93,
+      "fp": 278,
+      "fn": 4,
+      "precision": 0.251,
+      "recall": 0.959,
+      "f1": 0.397,
+      "accuracy": 0.273,
+      "undetermined": 0,
+      "failures": 0,
+      "input_tokens_per_pair": 0.0,
+      "output_tokens_per_pair": 0.0,
+      "thinking_tokens_per_pair": 0.0,
+      "llm_calls_per_pair": 0.0,
+      "cost_usd": 0.0
+    },
+    "TSRCDF-SS seed 2": {
+      "pairs": 388,
+      "tp": 89,
+      "fp": 265,
+      "fn": 8,
+      "precision": 0.251,
+      "recall": 0.918,
+      "f1": 0.395,
+      "accuracy": 0.296,
+      "undetermined": 0,
+      "failures": 0,
+      "input_tokens_per_pair": 0.0,
+      "output_tokens_per_pair": 0.0,
+      "thinking_tokens_per_pair": 0.0,
+      "llm_calls_per_pair": 0.0,
+      "cost_usd": 0.0
+    },
+    "TSRCDF-SS seed 3": {
+      "pairs": 388,
+      "tp": 86,
+      "fp": 266,
+      "fn": 11,
+      "precision": 0.244,
+      "recall": 0.887,
+      "f1": 0.383,
+      "accuracy": 0.286,
+      "undetermined": 0,
+      "failures": 0,
+      "input_tokens_per_pair": 0.0,
+      "output_tokens_per_pair": 0.0,
+      "thinking_tokens_per_pair": 0.0,
+      "llm_calls_per_pair": 0.0,
+      "cost_usd": 0.0
+    }
+  },
+  "mcnemar": [
+    {
+      "first": "A",
+      "second": "B",
+      "only_first": 13,
+      "only_second": 5,
+      "p_value": 0.09625244140625
+    },
+    {
+      "first": "B",
+      "second": "C",
+      "only_first": 7,
+      "only_second": 8,
+      "p_value": 1.0
+    },
+    {
+      "first": "A",
+      "second": "C",
+      "only_first": 11,
+      "only_second": 4,
+      "p_value": 0.11846923828125
+    },
+    {
+      "first": "C",
+      "second": "TSRCDF-SS seed 1",
+      "only_first": 273,
+      "only_second": 24,
+      "p_value": 1.1844826997983149e-54
+    }
+  ],
+  "f1_by_document": {
+    "P2": {
+      "A": 0.88,
+      "B": 0.733,
+      "C": 0.828,
+      "TSRCDF-SS seed 1": 0.4,
+      "TSRCDF-SS seed 2": 0.4,
+      "TSRCDF-SS seed 3": 0.393
+    },
+    "P6": {
+      "A": 0.609,
+      "B": 0.571,
+      "C": 0.5,
+      "TSRCDF-SS seed 1": 0.356,
+      "TSRCDF-SS seed 2": 0.378,
+      "TSRCDF-SS seed 3": 0.366
+    },
+    "P10": {
+      "A": 0.833,
+      "B": 0.783,
+      "C": 0.818,
+      "TSRCDF-SS seed 1": 0.4,
+      "TSRCDF-SS seed 2": 0.375,
+      "TSRCDF-SS seed 3": 0.355
+    },
+    "Broker": {
+      "A": 0.88,
+      "B": 0.833,
+      "C": 0.833,
+      "TSRCDF-SS seed 1": 0.406,
+      "TSRCDF-SS seed 2": 0.387,
+      "TSRCDF-SS seed 3": 0.419
+    },
+    "ETCS": {
+      "A": 0.864,
+      "B": 0.844,
+      "C": 0.826,
+      "TSRCDF-SS seed 1": 0.408,
+      "TSRCDF-SS seed 2": 0.419,
+      "TSRCDF-SS seed 3": 0.366
+    },
+    "Library": {
+      "A": 0.974,
+      "B": 0.974,
+      "C": 0.947,
+      "TSRCDF-SS seed 1": 0.408,
+      "TSRCDF-SS seed 2": 0.4,
+      "TSRCDF-SS seed 3": 0.4
+    }
+  }
+}
