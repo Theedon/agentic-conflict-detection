@@ -84,6 +84,14 @@ A document contributes all its conflicts plus three hard negatives per conflict:
 
 After `freeze-v1`, a manual review of the hard negatives, done before anyone looked at the test verdicts, replaced 6 of the 291 test pairs with the next most similar ones. The six removed pairs can be read as conflicts the answer key misses; `removed_negatives.json` gives the reason for each. Prompts, code and settings for the configurations did not change. The files had been rebuilt once before any run, when the loader started decoding Excel character escapes in 13 P6 and P10 texts; the corrected texts changed one P6 hard negative (P6-84/P6-85 replaced by P6-63/P6-67).
 
+## Results
+
+```
+uv run python scripts/evaluate.py
+```
+
+Scores the test records in `runs/test/` and writes `results/test_results.md` and `results/test_results.json`: precision, recall, F1, Undetermined counts, tokens, calls and cost per system, F1 per document, and McNemar's tests for A vs B, B vs C, A vs C and C vs TSRCDF-SS seed 1. Undetermined counts as No conflict and a failed call as wrong. McNemar's test is the exact two-sided version, which uses only the pairs exactly one of the two systems got right.
+
 ## Context retriever
 
 `conflict_detection.retrieval.retrieve(query, document, k=5, exclude_ids=())` returns the `k` requirements of `document` most similar to `query`, as `(id, text, score)`. The query can be any text, and the document can be a modified copy (for example, with a bridge requirement deleted). Embeddings come from `sentence-transformers/all-mpnet-base-v2`, pinned to one revision and run on the CPU, and are cached per document.
@@ -106,11 +114,13 @@ src/conflict_detection/
   agent.py                  C's analyzer and verifier calls, retrieval and records
   loop.py                   C's analyzer–verifier loop
   deletion.py               the deletion cases and their documents
-  scoring.py                scores records against the answer key
+  scoring.py                scores records against the answer key; McNemar's test
   tsrcdf.py                 the external baseline: encoders, loss, classifier and training
 scripts/build_pairs.py      builds data/pairs/ (run once)
 scripts/run_config.py       runs a configuration
 scripts/run_tsrcdf.py       trains the external baseline and predicts the test pairs
+scripts/evaluate.py         scores the test runs into results/
+results/                    the test results: per system, McNemar's tests, F1 per document
 tests/
 ```
 
