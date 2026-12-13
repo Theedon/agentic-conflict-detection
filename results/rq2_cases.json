@@ -1,0 +1,250 @@
+[
+  {
+    "case": "D1",
+    "doc": "P2",
+    "id_1": "P2-41",
+    "id_2": "P2-53",
+    "bridge": "P2-40",
+    "bridge_role": "makes the rule's condition true",
+    "bridge_rank_b": 1,
+    "bridge_in_c_context": true,
+    "c_retrieved_more": 0,
+    "with_bridge": {
+      "A": "Conflict",
+      "B": "Conflict",
+      "C": "Conflict"
+    },
+    "with_bridge_gold": "Conflict",
+    "without_bridge": {
+      "A": "Conflict",
+      "B": "Conflict",
+      "C": "Undetermined"
+    },
+    "without_bridge_gold": "Undetermined",
+    "c_send_backs": {
+      "with_bridge": 0,
+      "without_bridge": 1
+    },
+    "c_outcome": {
+      "with_bridge": "accepted",
+      "without_bridge": "accepted"
+    }
+  },
+  {
+    "case": "D2",
+    "doc": "P2",
+    "id_1": "P2-40",
+    "id_2": "P2-53",
+    "bridge": "P2-41",
+    "bridge_role": "is what the rule forbids",
+    "bridge_rank_b": 1,
+    "bridge_in_c_context": true,
+    "c_retrieved_more": 0,
+    "with_bridge": {
+      "A": "No conflict",
+      "B": "Conflict",
+      "C": "Conflict"
+    },
+    "with_bridge_gold": "Conflict",
+    "without_bridge": {
+      "A": "No conflict",
+      "B": "No conflict",
+      "C": "No conflict"
+    },
+    "without_bridge_gold": "No conflict",
+    "c_send_backs": {
+      "with_bridge": 0,
+      "without_bridge": 0
+    },
+    "c_outcome": {
+      "with_bridge": "accepted",
+      "without_bridge": "accepted"
+    }
+  },
+  {
+    "case": "D3",
+    "doc": "P6",
+    "id_1": "P6-76",
+    "id_2": "P6-83",
+    "bridge": "P6-75",
+    "bridge_role": "makes the rule's condition true",
+    "bridge_rank_b": 1,
+    "bridge_in_c_context": true,
+    "c_retrieved_more": 0,
+    "with_bridge": {
+      "A": "Conflict",
+      "B": "Conflict",
+      "C": "Conflict"
+    },
+    "with_bridge_gold": "Conflict",
+    "without_bridge": {
+      "A": "Conflict",
+      "B": "Conflict",
+      "C": "Conflict"
+    },
+    "without_bridge_gold": "Undetermined",
+    "c_send_backs": {
+      "with_bridge": 0,
+      "without_bridge": 0
+    },
+    "c_outcome": {
+      "with_bridge": "accepted",
+      "without_bridge": "accepted"
+    }
+  },
+  {
+    "case": "D4",
+    "doc": "P6",
+    "id_1": "P6-75",
+    "id_2": "P6-83",
+    "bridge": "P6-76",
+    "bridge_role": "is what the rule forbids",
+    "bridge_rank_b": 1,
+    "bridge_in_c_context": true,
+    "c_retrieved_more": 0,
+    "with_bridge": {
+      "A": "No conflict",
+      "B": "No conflict",
+      "C": "No conflict"
+    },
+    "with_bridge_gold": "Conflict",
+    "without_bridge": {
+      "A": "No conflict",
+      "B": "No conflict",
+      "C": "No conflict"
+    },
+    "without_bridge_gold": "No conflict",
+    "c_send_backs": {
+      "with_bridge": 2,
+      "without_bridge": 0
+    },
+    "c_outcome": {
+      "with_bridge": "accepted",
+      "without_bridge": "accepted"
+    }
+  },
+  {
+    "case": "D5",
+    "doc": "P10",
+    "id_1": "P10-54",
+    "id_2": "P10-59",
+    "bridge": "P10-53",
+    "bridge_role": "is what the rule forbids",
+    "bridge_rank_b": 1,
+    "bridge_in_c_context": true,
+    "c_retrieved_more": 0,
+    "with_bridge": {
+      "A": "No conflict",
+      "B": "No conflict",
+      "C": "No conflict"
+    },
+    "with_bridge_gold": "Conflict",
+    "without_bridge": {
+      "A": "No conflict",
+      "B": "No conflict",
+      "C": "No conflict"
+    },
+    "without_bridge_gold": "No conflict",
+    "c_send_backs": {
+      "with_bridge": 0,
+      "without_bridge": 0
+    },
+    "c_outcome": {
+      "with_bridge": "accepted",
+      "without_bridge": "accepted"
+    }
+  },
+  {
+    "case": "D6",
+    "doc": "P10",
+    "id_1": "P10-53",
+    "id_2": "P10-59",
+    "bridge": "P10-54",
+    "bridge_role": "makes the rule's condition true",
+    "bridge_rank_b": 1,
+    "bridge_in_c_context": true,
+    "c_retrieved_more": 0,
+    "with_bridge": {
+      "A": "Conflict",
+      "B": "Conflict",
+      "C": "Conflict"
+    },
+    "with_bridge_gold": "Conflict",
+    "without_bridge": {
+      "A": "Conflict",
+      "B": "Conflict",
+      "C": "Conflict"
+    },
+    "without_bridge_gold": "Undetermined",
+    "c_send_backs": {
+      "with_bridge": 0,
+      "without_bridge": 0
+    },
+    "c_outcome": {
+      "with_bridge": "accepted",
+      "without_bridge": "accepted"
+    }
+  },
+  {
+    "case": "D7",
+    "doc": "Broker",
+    "id_1": "Broker-3",
+    "id_2": "Broker-4",
+    "bridge": "Broker-2",
+    "bridge_role": "makes the rule's condition true",
+    "bridge_rank_b": 1,
+    "bridge_in_c_context": true,
+    "c_retrieved_more": 0,
+    "with_bridge": {
+      "A": "Conflict",
+      "B": "Conflict",
+      "C": "Conflict"
+    },
+    "with_bridge_gold": "Conflict",
+    "without_bridge": {
+      "A": "Conflict",
+      "B": "Conflict",
+      "C": "Conflict"
+    },
+    "without_bridge_gold": "Undetermined",
+    "c_send_backs": {
+      "with_bridge": 0,
+      "without_bridge": 0
+    },
+    "c_outcome": {
+      "with_bridge": "accepted",
+      "without_bridge": "accepted"
+    }
+  },
+  {
+    "case": "D8",
+    "doc": "Broker",
+    "id_1": "Broker-2",
+    "id_2": "Broker-4",
+    "bridge": "Broker-3",
+    "bridge_role": "is what the rule forbids",
+    "bridge_rank_b": 1,
+    "bridge_in_c_context": true,
+    "c_retrieved_more": 0,
+    "with_bridge": {
+      "A": "No conflict",
+      "B": "No conflict",
+      "C": "No conflict"
+    },
+    "with_bridge_gold": "Conflict",
+    "without_bridge": {
+      "A": "No conflict",
+      "B": "No conflict",
+      "C": "No conflict"
+    },
+    "without_bridge_gold": "No conflict",
+    "c_send_backs": {
+      "with_bridge": 0,
+      "without_bridge": 0
+    },
+    "c_outcome": {
+      "with_bridge": "accepted",
+      "without_bridge": "accepted"
+    }
+  }
+]
