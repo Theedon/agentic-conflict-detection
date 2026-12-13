@@ -28,9 +28,11 @@ class FakeAPI:
     def __init__(self, *outcomes):
         self.outcomes = list(outcomes)
         self.calls = 0
+        self.bodies = []
 
     def __call__(self, url, body, key):
         self.calls += 1
+        self.bodies.append(body)
         out = self.outcomes.pop(0)
         if isinstance(out, Exception):
             raise out
@@ -108,3 +110,17 @@ def test_verdict_schema_is_exactly_what_a_and_b_have_always_sent():
         },
         "required": ["verdict", "justification", "cited_requirements"],
     }
+
+
+def test_an_exploratory_thinking_level_is_sent_and_cached_apart(tmp_path):
+    """A different thinking level or output limit reaches the API and gets its own cache entry."""
+    api = FakeAPI(response(), response())
+    ledger = Ledger(path=tmp_path / "ledger.jsonl")
+    frozen = Client(cache_dir=tmp_path / "cache", ledger=ledger, post=api, sleep=lambda s: None, api_key="test")
+    frozen.ask("sys", "user")
+    thinking = Client(cache_dir=tmp_path / "cache", ledger=ledger, post=api, sleep=lambda s: None, api_key="test",
+                      thinking_level="high", max_output_tokens=8192)
+    ans = thinking.ask("sys", "user")
+    assert api.calls == 2 and not ans.cached
+    sent = api.bodies[-1]["generationConfig"]
+    assert sent["thinkingConfig"] == {"thinkingLevel": "high"} and sent["maxOutputTokens"] == 8192

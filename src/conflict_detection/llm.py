@@ -122,21 +122,31 @@ class Answer:
         return output.model_validate(self.data)
 
 
-def generation_config(output: type[BaseModel] = VerdictOutput) -> dict:
+def generation_config(
+    output: type[BaseModel] = VerdictOutput,
+    thinking_level: str = config.THINKING_LEVEL,
+    max_output_tokens: int = config.MAX_OUTPUT_TOKENS,
+) -> dict:
     return {
         "temperature": config.TEMPERATURE,
-        "maxOutputTokens": config.MAX_OUTPUT_TOKENS,
-        "thinkingConfig": {"thinkingLevel": config.THINKING_LEVEL},
+        "maxOutputTokens": max_output_tokens,
+        "thinkingConfig": {"thinkingLevel": thinking_level},
         "responseMimeType": "application/json",
         "responseJsonSchema": wire_schema(output),
     }
 
 
-def request_body(system: str, user: str, output: type[BaseModel] = VerdictOutput) -> dict:
+def request_body(
+    system: str,
+    user: str,
+    output: type[BaseModel] = VerdictOutput,
+    thinking_level: str = config.THINKING_LEVEL,
+    max_output_tokens: int = config.MAX_OUTPUT_TOKENS,
+) -> dict:
     return {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
-        "generationConfig": generation_config(output),
+        "generationConfig": generation_config(output, thinking_level, max_output_tokens),
     }
 
 
@@ -246,8 +256,13 @@ class Client:
         post: Callable[[str, dict, str], dict] | None = None,
         sleep: Callable[[float], None] = time.sleep,
         api_key: str | None = None,
+        thinking_level: str = config.THINKING_LEVEL,
+        max_output_tokens: int = config.MAX_OUTPUT_TOKENS,
     ):
+        """`thinking_level` and `max_output_tokens` differ from config.py only in exploratory runs."""
         self.model = model
+        self.thinking_level = thinking_level
+        self.max_output_tokens = max_output_tokens
         self.cache_dir = cache_dir
         self.ledger = ledger or Ledger()
         self._post = post or _post
@@ -257,7 +272,7 @@ class Client:
     def ask(
         self, system: str, user: str, tag: str = "", output: type[BaseModel] = VerdictOutput
     ) -> Answer:
-        body = request_body(system, user, output)
+        body = request_body(system, user, output, self.thinking_level, self.max_output_tokens)
         key = cache_key(self.model, body)
         path = self.cache_dir / key[:2] / f"{key}.json"
         if path.exists():
@@ -265,7 +280,7 @@ class Client:
             return Answer(**{**entry["answer"], "cached": True})
 
         # Worst case for the cap: a generous input estimate plus the full output allowance.
-        worst = cost(len(system + user) // 2, config.MAX_OUTPUT_TOKENS, 0)
+        worst = cost(len(system + user) // 2, self.max_output_tokens, 0)
         api_key = self._api_key or _api_key()
         answer = Answer(None, None, [], failure=None, cache_key=key)
         for attempt in range(1, RETRIES + 2):  # the first try plus RETRIES retries

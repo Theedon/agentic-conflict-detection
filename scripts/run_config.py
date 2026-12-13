@@ -6,6 +6,7 @@ Usage:
   uv run python scripts/run_config.py --config C --split dev --limit 5
   uv run python scripts/run_config.py --config C --split test --hide-scores
   uv run python scripts/run_config.py --config C --split deletion
+  uv run python scripts/run_config.py --config C --split dev --thinking-level high --max-output-tokens 8192
 
 Writes runs/<split>/<config>.jsonl and prints a summary. Calls already in the LLM cache cost
 nothing, so re-running a finished run only rebuilds the records.
@@ -13,6 +14,10 @@ nothing, so re-running a finished run only rebuilds the records.
 The deletion split judges each deletion case's pair against its document without the bridge. Its
 summary never shows scores: the cases are scored by exact match, not as Conflict or not.
 --hide-scores does the same for the other splits, to keep checks of the answer key blind.
+
+--thinking-level and --max-output-tokens default to the frozen values in config.py. A run with any
+other value is exploratory: it writes to runs/exploratory/<split>/ instead, and its records carry
+the values used. Its calls have their own cache keys, so they never mix with the frozen answers.
 """
 
 import argparse
@@ -20,6 +25,7 @@ import json
 import subprocess
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 
 from conflict_detection import config
 from conflict_detection.configurations import build_messages, prompt_hash
@@ -39,6 +45,14 @@ def git_commit() -> str:
     return out.stdout.strip() + ("-dirty" if dirty.stdout.strip() else "")
 
 
+def output_path(config_name: str, split: str, thinking_level: str, max_output_tokens: int) -> Path:
+    """The frozen run's file, or a file under runs/exploratory/ when a setting differs from config.py."""
+    if thinking_level == config.THINKING_LEVEL and max_output_tokens == config.MAX_OUTPUT_TOKENS:
+        return config.RUNS_DIR / split / f"{config_name}.jsonl"
+    name = f"{config_name}_thinking-{thinking_level}_max-{max_output_tokens}.jsonl"
+    return config.RUNS_DIR / "exploratory" / split / name
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", choices=["A", "B", "C"], required=True)
@@ -46,6 +60,10 @@ def main() -> None:
     ap.add_argument("--max-cost", type=float, default=2.0, help="per-run cap in USD (default 2.00)")
     ap.add_argument("--limit", type=int, help="only the first N pairs (for a smoke test)")
     ap.add_argument("--hide-scores", action="store_true", help="print only the number of pairs and failures")
+    ap.add_argument("--thinking-level", choices=["minimal", "low", "medium", "high"], default=config.THINKING_LEVEL,
+                    help=f"exploratory runs only (default {config.THINKING_LEVEL})")
+    ap.add_argument("--max-output-tokens", type=int, default=config.MAX_OUTPUT_TOKENS,
+                    help=f"exploratory runs only (default {config.MAX_OUTPUT_TOKENS})")
     args = ap.parse_args()
 
     dataset = load()
@@ -58,16 +76,17 @@ def main() -> None:
     else:
         items = [(p, dataset.documents[p.doc], {}) for p in read_jsonl(pairs_dir / f"pairs_{args.split}.jsonl")]
     items = items[: args.limit]
-    client = Client(ledger=Ledger(run_cap=args.max_cost))
+    client = Client(ledger=Ledger(run_cap=args.max_cost), thinking_level=args.thinking_level,
+                    max_output_tokens=args.max_output_tokens)
     retriever = Retriever() if args.config in ("B", "C") else None
     meta = {
         "config": args.config, "split": args.split, "model": config.MODEL, "temperature": config.TEMPERATURE,
-        "thinking_level": config.THINKING_LEVEL, "k": config.K_CONTEXT if args.config in ("B", "C") else 0,
+        "thinking_level": args.thinking_level, "max_output_tokens": args.max_output_tokens, "k": config.K_CONTEXT if args.config in ("B", "C") else 0,
         "embedding_model": EMBEDDING_MODEL if args.config in ("B", "C") else None,
         "prompt_hash": prompt_hash(), "git_commit": git_commit(),
     }
 
-    out = config.RUNS_DIR / args.split / f"{args.config}.jsonl"
+    out = output_path(args.config, args.split, args.thinking_level, args.max_output_tokens)
     out.parent.mkdir(parents=True, exist_ok=True)
     records = []
     try:
