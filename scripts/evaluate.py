@@ -25,11 +25,6 @@ SYSTEMS = [
     ("TSRCDF-SS seed 2", "TSRCDF-SS_seed2"),
     ("TSRCDF-SS seed 3", "TSRCDF-SS_seed3"),
 ]
-# Added after the results were seen, and reported as a sensitivity check only: the composite pairs
-# whose bridge is what the rule forbids. The two requirements of such a pair can both be met, and the
-# clash needs the bridge, so they conflict under the dataset's labels but not under the prompt's
-# definition of a conflict between two requirements.
-FORBIDDEN_ROLE = "is what the rule forbids"
 COMPARISONS = [("A", "B"), ("B", "C"), ("A", "C"), ("C", "TSRCDF-SS seed 1")]
 OUT = config.ROOT / "results"
 
@@ -163,23 +158,6 @@ def markdown(results: dict) -> str:
         "|---|---|---:|---:|---:|",
     ]
     lines += [f"| {t['first']} | {t['second']} | {t['only_first']} | {t['only_second']} | {t['p_value']:.3g} |" for t in tests]
-    sens = results["sensitivity_without_forbidden_role"]
-    lines += [
-        "",
-        "## Sensitivity: without the forbidden-role composite pairs",
-        "",
-        ("Decided after the results were seen, so it does not replace the scores above. "
-        f"It leaves out the {sens['pairs_left_out']} composite pairs whose bridge is what the rule forbids "
-        f"({', '.join(sens['pairs'])}). The two requirements of such a pair can both be met, and the clash needs "
-        "the bridge, so they conflict under the dataset's labels but not under the prompt's definition."),
-        "",
-        "| System | TP | FP | FN | Precision | Recall | F1 |",
-        "|---|---:|---:|---:|---:|---:|---:|",
-    ]
-    lines += [
-        f"| {name} | {s['tp']} | {s['fp']} | {s['fn']} | {s['precision']:.3f} | {s['recall']:.3f} | {s['f1']:.3f} |"
-        for name, s in sens["systems"].items()
-    ]
     lines += ["", "## F1 per document", "", "| Document | " + " | ".join(sys) + " |", "|---|" + "---:|" * len(sys)]
     lines += [f"| {d} | " + " | ".join(f"{docs[d][name]:.3f}" for name in sys) + " |" for d in docs]
     return "\n".join(lines) + "\n"
@@ -188,17 +166,11 @@ def markdown(results: dict) -> str:
 def main() -> None:
     runs = {label: read_run(name) for label, name in SYSTEMS}
     cases = read_cases()
-    forbidden = {(c.doc, c.id_1, c.id_2) for c in cases if c.bridge_role == FORBIDDEN_ROLE}
     results = {
         "systems": {label: scores(r) for label, r in runs.items()},
         "mcnemar": [
             {"first": a, "second": b, **vars(mcnemar(runs[a], runs[b]))} for a, b in COMPARISONS
         ],
-        "sensitivity_without_forbidden_role": {
-            "pairs_left_out": len(forbidden),
-            "pairs": sorted(f"{a}/{b}" for _, a, b in forbidden),
-            "systems": {label: scores([x for x in r if pair_key(x) not in forbidden]) for label, r in runs.items()},
-        },
         "f1_by_document": {
             d: {label: summarise([x for x in r if x["doc"] == d])["F1"] for label, r in runs.items()} for d in TEST_DOCUMENTS
         },
