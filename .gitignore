@@ -20,6 +20,10 @@ cache/
 runs/*
 !runs/test/
 !runs/deletion/
+!runs/exploratory/
+!runs/dev/
+runs/dev/*
+!runs/dev/C.jsonl
 
 # Downloaded training data and trained baseline models
 data/external/
