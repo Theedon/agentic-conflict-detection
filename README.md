@@ -52,6 +52,14 @@ Each pair is judged on its own. The run writes one record per pair to `runs/<spl
 
 The final records are committed in `runs/test/` and `runs/deletion/`. The A, B and C test answers date from 9 December 2026, except for the six pairs added by the hard-negative replacement, which were run on 10 December. The test files were then rebuilt over the full pair set from the saved answers, so every record carries the rebuild's time and commit, and `cached` is true for the answers that were reused. Their tokens, cost and latency are those of the original calls.
 
+### Exploratory runs
+
+`--thinking-level` (`minimal`, `low`, `medium` or `high`) and `--max-output-tokens` default to the frozen values in `config.py`. A run with any other value is exploratory and is not part of the reported results. It writes to `runs/exploratory/<split>/<config>_thinking-<level>_max-<tokens>.jsonl` and never to `runs/<split>/`, its records carry the values used, and its calls have their own cache entries. Raise `--max-output-tokens` with the thinking level, because thinking tokens may count towards the output limit.
+
+```
+uv run python scripts/run_config.py --config C --split dev --thinking-level high --max-output-tokens 8192
+```
+
 ## Deletion cases
 
 `data/rq2/deletion_cases.jsonl` lists eight composite conflicts whose bridge requirement is deleted. Each case judges its pair, exactly as in the test set, against the document without the bridge. `gold` is the verdict the pair deserves once the bridge is gone, and is scored by exact match. The reduced documents are built in code from the dataset.
