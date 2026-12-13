@@ -24,19 +24,6 @@ TSRCDF-SS seed 1 is the reported baseline result; seeds 2 and 3 show how much it
 | A | C | 11 | 4 | 0.118 |
 | C | TSRCDF-SS seed 1 | 273 | 24 | 1.18e-54 |
 
-## Sensitivity: without the forbidden-role composite pairs
-
-Decided after the results were seen, so it does not replace the scores above. It leaves out the 4 composite pairs whose bridge is what the rule forbids (Broker-2/Broker-4, P10-54/P10-59, P2-40/P2-53, P6-75/P6-83). The two requirements of such a pair can both be met, and the clash needs the bridge, so they conflict under the dataset's labels but not under the prompt's definition.
-
-| System | TP | FP | FN | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|---:|---:|
-| A | 77 | 6 | 16 | 0.928 | 0.828 | 0.875 |
-| B | 73 | 11 | 20 | 0.869 | 0.785 | 0.825 |
-| C | 72 | 9 | 21 | 0.889 | 0.774 | 0.828 |
-| TSRCDF-SS seed 1 | 89 | 278 | 4 | 0.243 | 0.957 | 0.387 |
-| TSRCDF-SS seed 2 | 85 | 265 | 8 | 0.243 | 0.914 | 0.384 |
-| TSRCDF-SS seed 3 | 82 | 266 | 11 | 0.236 | 0.882 | 0.372 |
-
 ## F1 per document
 
 | Document | A | B | C | TSRCDF-SS seed 1 | TSRCDF-SS seed 2 | TSRCDF-SS seed 3 |

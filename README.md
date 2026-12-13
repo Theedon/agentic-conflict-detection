@@ -92,7 +92,7 @@ uv run python scripts/evaluate.py
 
 Scores the test records in `runs/test/` and writes `results/test_results.md` and `results/test_results.json`: precision, recall, F1, Undetermined counts, tokens, calls and cost per system, F1 per document, and McNemar's tests for A vs B, B vs C, A vs C and C vs TSRCDF-SS seed 1. It also writes `results/rq2_cases.md` and `.json`: for each of the 8 composite pairs, whether the bridge was in the context, and each configuration's verdict with and without the bridge.
 
-`test_results.md` ends with a sensitivity check, added after the results were seen: the scores without the 4 composite pairs whose bridge is what the rule forbids. Those pairs conflict under the dataset's labels, but their two requirements can both be met, so they are not conflicts under the definition the prompts use. The main scores keep them. Undetermined counts as No conflict and a failed call as wrong. McNemar's test is the exact two-sided version, which uses only the pairs exactly one of the two systems got right.
+Undetermined counts as No conflict and a failed call as wrong. McNemar's test is the exact two-sided version, which uses only the pairs exactly one of the two systems got right.
 
 ## Context retriever
 
