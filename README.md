@@ -50,7 +50,7 @@ uv run python scripts/run_config.py --config C --split test
 
 Each pair is judged on its own. The run writes one record per pair to `runs/<split>/<config>.jsonl`, with the verdict, justification, prompts, tokens, cost, model version, prompt hash and commit. C's records also hold every analyzer and verifier call and every retrieval.
 
-The final records are committed in `runs/test/` and `runs/deletion/`. The A, B and C test answers date from 9 December 2026, except for the six pairs added by the hard-negative replacement, which were run on 10 December. The test files were then rebuilt over the full pair set from the saved answers, so every record carries the rebuild's time and commit, and `cached` is true for the answers that were reused. Their tokens, cost and latency are those of the original calls.
+The final records are committed in `runs/test/` and `runs/deletion/`. `runs/dev/C.jsonl` (C on the development pairs with the frozen setup) and `runs/exploratory/` are committed too, so the exploratory comparison can be recomputed. The A, B and C test answers date from 9 December 2026, except for the six pairs added by the hard-negative replacement, which were run on 10 December. The test files were then rebuilt over the full pair set from the saved answers, so every record carries the rebuild's time and commit, and `cached` is true for the answers that were reused. Their tokens, cost and latency are those of the original calls.
 
 ### Exploratory runs
 
