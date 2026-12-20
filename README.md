@@ -25,12 +25,7 @@ The prompts, code and settings used on the test documents are tagged `freeze-v1`
 | Embedding model | `sentence-transformers/all-mpnet-base-v2`, revision `e8c3b32edf5434bc2275fc9bab85f82640a19130` |
 | Prompt hash | `225eeeebd19d` (over every file in `prompts/`; stored in each record) |
 
-## Results
-
-- [`results/test_results.md`](results/test_results.md): precision, recall, F1, tokens and cost per system on the 388 test pairs, McNemar's tests, and F1 per document.
-- [`results/rq2_cases.md`](results/rq2_cases.md): the eight composite conflicts, with and without their bridge requirement.
-
-`scripts/evaluate.py` recomputes both from the stored records, without calling the API.
+The scores and McNemar's tests are in [`results/test_results.md`](results/test_results.md), and the eight composite cases are in [`results/rq2_cases.md`](results/rq2_cases.md). See [Results](#results) for how they are computed.
 
 ## Setup
 
