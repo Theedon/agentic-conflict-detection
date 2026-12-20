@@ -25,7 +25,7 @@ The prompts, code and settings used on the test documents are tagged `freeze-v1`
 | Embedding model | `sentence-transformers/all-mpnet-base-v2`, revision `e8c3b32edf5434bc2275fc9bab85f82640a19130` |
 | Prompt hash | `225eeeebd19d` (over every file in `prompts/`; stored in each record) |
 
-Still to come: metrics with McNemar tests.
+The scores and McNemar's tests are in [`results/test_results.md`](results/test_results.md), and the eight composite cases are in [`results/rq2_cases.md`](results/rq2_cases.md). See [Results](#results) for how they are computed.
 
 ## Setup
 
